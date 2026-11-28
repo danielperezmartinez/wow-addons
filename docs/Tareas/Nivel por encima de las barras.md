@@ -54,6 +54,13 @@ barra de poder, en los marcos de
 - `luac5.1 -p addons/*/*.lua`: OK (2026-11-28). Simulación local sin errores,
   también con secretos en combate (se aplaza).
 - Lista de comprobación de [[normas]]: repasada (2026-11-28).
-- Pendiente: CI y prueba en el juego.
+- CI del commit `55bc60d` (0.4.5): Verificar, Fugas y Publicar en verde.
+- Prueba en el juego del usuario, 0.4.5 (2026-11-28, fuera de combate): nivel
+  entero y por encima de las barras en el jugador (`level 2`) y en el objetivo
+  (`level 3`). El objetivo del objetivo da `level 0`: Blizzard no le pone nivel.
+  Lo que el usuario ve "por debajo" en ese marco es otra pieza (un trazo blanco
+  bajo el nombre), sin identificar; en el jugador asoma además un aro blanco
+  encima del círculo. Pendiente: `/rsf scan tot` y `/rsf scan player` en
+  combate para identificarlas antes de tocar nada.
 
 ## Resultado
