@@ -1,6 +1,6 @@
 ---
 Nombre: Estilo de banda en mascota, objetivo y objetivo del objetivo
-Estado: Hecha
+Estado: En curso
 Resumen: Llevar el aspecto de recuadro de banda de PlayerClassColor a los marcos de Blizzard de la mascota, el objetivo y el objetivo del objetivo. El juego no lo cubre (comprobado). Hecha el 2026-11-28 con RaidStyleFrames 0.4.4: los cuatro marcos como recuadros de banda, colores de objetivo por clase o reacción, sin errores en combate. Sin probar: mazmorra y vehículo. Detalle abierto: el círculo del nivel queda bajo la barra de poder.
 Decisiones: 2026-11-28. Renombrar PlayerClassColor a RaidStyleFrames. Mascota en verde. Objetivo y objetivo del objetivo: clase si es jugador, reacción si no, gris si está reservado por otro; si esos datos son secretos, el color de selección oficial pasado tal cual a la barra y, si la barra no lo acepta, verde. El usuario acepta quedarse solo con el recuadro si no hay color.
 Bloqueada: []
@@ -170,6 +170,17 @@ deciden el color del objetivo.
 - Detalle visto por el usuario: el círculo del nivel (jugador y objetivo) queda
   por debajo de la barra de poder → [[Nivel por encima de las barras]].
 - Lista de [[normas]] repasada en cada versión.
+- **Reabierta el 2026-12-01** por fallos que vio el usuario jugando:
+  - Error de Lua en `Backdrop.lua:226` (tamaño secreto) al seleccionar una
+    unidad fuera de alcance: el recuadro propio usaba `BackdropTemplate`.
+    Corregido en 0.4.6 con texturas simples (simulación local sin errores).
+  - Cuando un enemigo te ataca y el juego lo selecciona solo, en combate, el
+    marco del objetivo "se ve raro" y a veces salen errores de secretos. Causa
+    probable: la colocación solo se aplica fuera de combate, así que un cambio
+    de clasificación del objetivo en combate se ve con el arte de Blizzard a
+    medias hasta que acaba el combate. Pendiente: captura y texto del error, y
+    decidir con el usuario si se permite colocar en combate las piezas que no
+    estén protegidas (`IsProtected()`), que es uso normal de la API.
 
 ## Resultado
 

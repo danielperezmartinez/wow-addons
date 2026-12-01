@@ -473,6 +473,28 @@ local function applyArt(skin)
   applying = false
 end
 
+-- Background and 1-pixel border made of plain textures anchored to the box. No Lua code
+-- ever reads the box size: it can be secret (e.g. a target out of range), and
+-- BackdropTemplate does arithmetic on it in OnSizeChanged, which errored.
+local function createBox(parent)
+  local box = CreateFrame("Frame", nil, parent)
+  local bg = box:CreateTexture(nil, "BACKGROUND")
+  bg:SetAllPoints(box)
+  bg:SetColorTexture(0.08, 0.08, 0.08, 0.85)
+  local edges = {
+    { "TOPLEFT", "TOPRIGHT", "height" }, { "BOTTOMLEFT", "BOTTOMRIGHT", "height" },
+    { "TOPLEFT", "BOTTOMLEFT", "width" }, { "TOPRIGHT", "BOTTOMRIGHT", "width" },
+  }
+  for _, e in ipairs(edges) do
+    local t = box:CreateTexture(nil, "BORDER")
+    t:SetColorTexture(0, 0, 0, 1)
+    t:SetPoint(e[1], box, e[1])
+    t:SetPoint(e[2], box, e[2])
+    if e[3] == "height" then t:SetHeight(1) else t:SetWidth(1) end
+  end
+  return box
+end
+
 local function applyBox(skin)
   local r = rt[skin]
   local frame, health, power = skin.frame(), skin.health(), skin.power()
@@ -485,12 +507,7 @@ local function applyBox(skin)
   end
   applyArt(skin)
   if not frame or not health then r.state.box = "not found"; return end
-  if not r.box then
-    r.box = CreateFrame("Frame", nil, frame, "BackdropTemplate")
-    r.box:SetBackdrop({ bgFile = WHITE, edgeFile = WHITE, edgeSize = 1 })
-    r.box:SetBackdropColor(0.08, 0.08, 0.08, 0.85)
-    r.box:SetBackdropBorderColor(0, 0, 0, 1)
-  end
+  if not r.box then r.box = createBox(frame) end
   r.box:ClearAllPoints()
   r.box:SetPoint("TOPLEFT", health, "TOPLEFT", -1, 1)
   r.box:SetPoint("BOTTOMRIGHT", power or health, "BOTTOMRIGHT", 1, -1)

@@ -62,6 +62,10 @@ existen también `WOW_PROJECT_MAINLINE = 1` y `WOW_PROJECT_CLASSIC = 2`). Palad�
 - Las barras de la mascota son `PetFrameHealthBar`/`PetFrameManaBar` (= `PetFrame.healthbar`/`.manabar`), sin
   máscara con nombre conocido. Las máscaras del relleno se encuentran con
   `GetStatusBarTexture():GetNumMaskTextures()`/`GetMaskTexture(i)`.
+- **El tamaño de un marco propio anclado a barras de Blizzard puede ser secreto** (2026-11-29/12-01, al seleccionar
+  una unidad fuera de alcance): `BackdropTemplate` hace aritmética con `GetWidth()` en `OnSizeChanged` y da "attempt to
+  perform arithmetic on local 'width' (a secret number value, while execution tainted…)". No usar `BackdropTemplate`
+  en marcos anclados a piezas de Blizzard: fondo y bordes con texturas simples (`SetColorTexture` + anclajes).
 - `C_RestrictedActions` no existe; `C_Secrets.GetSpellAuraSecrecy/GetSpellCooldownSecrecy` sí (sin probar).
 
 ---
