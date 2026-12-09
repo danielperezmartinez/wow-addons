@@ -74,6 +74,9 @@ existen también `WOW_PROJECT_MAINLINE = 1` y `WOW_PROJECT_CLASSIC = 2`). Palad�
   **`GetInventoryItemID` devuelve `0` (no `nil`) en alguna ranura de equipo vacía**: filtrar IDs `<= 0`. Conviven
   ID clásicos con ID nuevos de Forever (por encima de 240000). Los SavedVariables se guardan con `/reload` sin
   escribir ningún comando. Sin probar aún: adjuntos del correo (buzón leído, pero vacío o sin objetos).
+  El banco se lee con `C_Container` mientras está abierto (dos personajes). La entrada del menú de addons del
+  minimapa (`## AddonCompartmentFunc` en el `.toc`) existe en Forever y funciona. `hooksecurefunc("SendMail", …)`
+  no da errores (RosterReport 0.2.0, 2026-12-09).
 - `C_RestrictedActions` no existe; `C_Secrets.GetSpellAuraSecrecy/GetSpellCooldownSecrecy` sí (sin probar).
 
 ---

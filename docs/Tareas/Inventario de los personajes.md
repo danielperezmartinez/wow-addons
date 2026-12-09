@@ -5,7 +5,7 @@ Resumen: Addon RosterReport. Apunta por personaje (nombre completo, clase, nivel
 Decisiones: 2026-12-09. El juego no lo cubre; hay addons publicados (Alts Forever y otros), pero el usuario quiere uno propio, mínimo y con formato bajo nuestro control. Extras aprobados: oro, profesiones con nivel y equipo puesto. Formato validado por la sesión de la wiki (usa el SavedVariables mediante scripts/rosterreport-json.lua; v sube con cada cambio de formato). Publicación por push directo a main con OK por push, sin PR. Antes de publicar, el usuario cambió el nombre provisional (demasiado parecido al de otro addon) por RosterReport, con comandos /roster y /rosterreport.
 Bloqueada: []
 Fecha de creación: 2026-12-09T00:00:00+01:00
-Última modificación: 2026-12-09T09:30:00+01:00
+Última modificación: 2026-12-09T09:45:00+01:00
 ---
 
 # Inventario de los personajes
@@ -140,8 +140,13 @@ RosterReportDB = {
   datos reales: destinatario por nombre o nombre completo (sin distinguir
   mayúsculas), un desconocido se ignora y un envío fallido no se apunta. El
   conversor lee ficheros v1 y v2.
-- Pendiente: buzón con objetos, banco del segundo personaje, y la 0.2.0 en el
-  juego (enviar algo a otro personaje propio y pulsar el botón del menú de
-  addons).
+- 2026-12-09, prueba del usuario con 0.2.0: el botón del menú de addons abre y
+  cierra la ventana de exportar; el banco del segundo personaje se leyó (32
+  objetos distintos); el ID `0` ya no aparece; el fichero es v2 y el conversor lo
+  lee. Un correo a un personaje propio en el que aún no se había entrado con el
+  addon se ignoró, como está previsto (solo se reconocen personajes ya
+  registrados). Ningún error en el juego.
+- Pendiente: un correo con objetos a un personaje propio ya registrado (debe salir
+  "noted N item(s)" en el chat) y un buzón con adjuntos.
 
 ## Resultado
