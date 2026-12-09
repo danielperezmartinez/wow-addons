@@ -1,11 +1,11 @@
 ---
 Nombre: Instalador en Rust con aspecto de Forever
 Estado: En curso
-Resumen: Instalador (tools/addon-updater) rehecho en Rust con interfaz Slint, aspecto que recuerda a WoW Forever con todo el aspecto en ui/theme.slint y ui/assets/, ventana sin marco del sistema, instalación NSIS de verdad (menú Inicio, icono, desinstalador, sin administrador) y actualización automática desde la release "instalador". Sustituye a la versión C# WinForms, retirada del repo. Compila y pasa las pruebas en Linux y el .exe y su instalación se generan desde Linux; falta CI en verde tras el push y la prueba en el PC de juego.
+Resumen: Instalador (tools/addon-updater) rehecho en Rust con interfaz Slint, aspecto que recuerda a WoW Forever con todo el aspecto en ui/theme.slint y ui/assets/, ventana sin marco del sistema, instalación NSIS de verdad (menú Inicio, icono, desinstalador, sin administrador) y actualización automática desde la release "instalador". Sustituye a la versión C# WinForms, retirada del repo. Compila y pasa las pruebas en Linux y el .exe y su instalación se generan desde Linux; CI en verde, publicado y probado en el PC de juego; falta probar la actualización automática con la próxima versión.
 Decisiones: 2026-12-09. El usuario aprueba Rust + Slint e instalador NSIS. Pide aspecto que recuerde a WoW Forever y que se pueda cambiar fácilmente si Blizzard cambia el suyo; aprueba la maqueta. Pide quitar la barra del sistema y llevar minimizar/maximizar/cerrar a la propia app. Pide la actualización automática ya. Licencia de Slint - la gratuita con atribución ("Acerca de"). Compilación para Windows desde Linux (mingw), en local dentro de Docker para no instalar nada en el sistema.
 Bloqueada: []
 Fecha de creación: 2026-12-09T12:27:00+01:00
-Última modificación: 2026-12-09T15:00:00+01:00
+Última modificación: 2026-12-09T19:10:00+01:00
 ---
 
 # Instalador en Rust con aspecto de Forever
@@ -172,7 +172,20 @@ actualización de la propia app.
   y el que sí lo tocaba había fallado. Se lanzó el CI a mano. Arreglo: los dos
   jobs de publicación comparan con el commit de su release (`latest` o
   `instalador`), así que una publicación fallida se repite en el siguiente push.
-- Pendiente: CI del arreglo, release `instalador` con los dos ficheros y la
-  prueba del usuario.
+- 2026-12-09, CI lanzado a mano sobre `bfba995`: Publicar instalador borró la
+  release `instalador` y al crearla dio HTTP 403 (probablemente porque `main`
+  ya era `42ba44b`, con otro `ci.yml`, y el token del CI no puede crear una
+  etiqueta en un commit cuyo workflow no coincide). El push de `42ba44b` la
+  publicó solo, al no existir ya la release: CI entero en verde, release
+  `instalador` con `AddonUpdater-Setup.exe` (5,2 MB) y `app.json` (0.2.0).
+- 2026-12-09, prueba del usuario en el PC de juego con 0.2.0: "funciona
+  perfecto" (instalación, menú Inicio, ventana, instalar addons, bloqueo con el
+  juego abierto y exportar errores).
+- Pendiente: la actualización automática, que solo se puede probar cuando se
+  publique una versión posterior (0.2.1 o la que toque).
 
 ## Resultado
+
+AddonUpdater 0.2.0 publicado en la release `instalador` y probado en el PC de
+juego. Queda abierta solo por la prueba de la actualización automática, que se
+hará con la próxima versión.
