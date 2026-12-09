@@ -1,7 +1,7 @@
 ---
 Nombre: Instalador y actualizador de addons
 Estado: En curso
-Resumen: Aplicación sencilla para el PC de juego (Windows) que instala y actualiza los addons del repo desde la release latest de GitHub, con ruta configurable, botones de actualizar por addon y actualizar todo, y exportación de los registros de errores de los addons. C# WinForms sobre .NET Framework 4.8 en tools/AddonUpdater/, publicada en la release "instalador". Implementada la 0.1.0 en la rama instalador (compila y pasa 77 comprobaciones en Linux); falta integrar, publicar y la prueba del usuario en el PC de juego.
+Resumen: Aplicación sencilla para el PC de juego (Windows) que instala y actualiza los addons del repo desde la release latest de GitHub, con ruta configurable, botones de actualizar por addon y actualizar todo, y exportación de los registros de errores de los addons. C# WinForms sobre .NET Framework 4.8 en tools/AddonUpdater/, publicada en la release "instalador". Implementada la 0.1.0 en la rama instalador (compila y pasa 77 comprobaciones en Linux); integrada y publicada (releases latest con versions.json e instalador); falta la prueba del usuario en el PC de juego.
 Decisiones: 2026-12-09. Idea del usuario; la lleva una sesión propia ("WoW addons: instalador"). 2026-12-09. Regla 6 comprobada; WowUp no cubre actualizar por addon ni exportar errores. El usuario elige app propia, C# WinForms .NET Framework 4.8 y release aparte "instalador", y aprueba el diseño.
 Bloqueada: []
 Fecha de creación: 2026-12-09T00:00:00+01:00
@@ -177,7 +177,11 @@ Comprobado el 2026-12-09:
   `addons/`, da `{"ProbeAuras": "0.1.0", "RaidStyleFrames": "0.4.6",
   "RosterReport": "0.2.1"}`. Los bloques `run` de `ci.yml` pasan `bash -n`; el
   YAML lo valida el CI.
-- Pendiente: CI en verde tras el push, releases `latest` (con `versions.json`) e
-  `instalador` publicadas, y la prueba del usuario en el PC de juego.
+- 2026-12-09, push de `1eae9a9` a `main`: `ci` en verde (Verificar, Fugas,
+  Instalador, Publicar, Publicar instalador). La release `latest` apunta a
+  `1eae9a9` con los tres `.zip` y `versions.json` (`RaidStyleFrames` 0.5.0); la
+  release `instalador` trae `AddonUpdater.exe` (51 712 bytes) y GitHub sigue
+  marcando `latest` como la última.
+- Pendiente: la prueba del usuario en el PC de juego (sección anterior).
 
 ## Resultado
