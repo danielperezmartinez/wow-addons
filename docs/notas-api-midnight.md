@@ -66,6 +66,14 @@ existen también `WOW_PROJECT_MAINLINE = 1` y `WOW_PROJECT_CLASSIC = 2`). Palad�
   una unidad fuera de alcance): `BackdropTemplate` hace aritmética con `GetWidth()` en `OnSizeChanged` y da "attempt to
   perform arithmetic on local 'width' (a secret number value, while execution tainted…)". No usar `BackdropTemplate`
   en marcos anclados a piezas de Blizzard: fondo y bordes con texturas simples (`SetColorTexture` + anclajes).
+- **Inventario fuera de combate** (RosterReport 0.1.0, 2026-12-09, dos personajes, cliente esES): `UnitName("player")`
+  da nombre y apellido (dos valores); `C_Container.GetContainerItemInfo` con `Enum.BagIndex` lee bolsas y, con el
+  banco abierto, el banco; el enlace del objeto trae el nombre en español y `C_Item.GetItemInfoInstant` da
+  `classID/subclassID`. `GetProfessions` + `GetProfessionInfo` funcionan e incluyen las secundarias (Primeros
+  auxilios, Pesca, Cocina). `UnitClass` da el nombre de clase en masculino aunque el personaje sea femenino.
+  **`GetInventoryItemID` devuelve `0` (no `nil`) en alguna ranura de equipo vacía**: filtrar IDs `<= 0`. Conviven
+  ID clásicos con ID nuevos de Forever (por encima de 240000). Los SavedVariables se guardan con `/reload` sin
+  escribir ningún comando. Sin probar aún: adjuntos del correo (buzón leído, pero vacío o sin objetos).
 - `C_RestrictedActions` no existe; `C_Secrets.GetSpellAuraSecrecy/GetSpellCooldownSecrecy` sí (sin probar).
 
 ---

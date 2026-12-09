@@ -5,7 +5,7 @@ Resumen: Addon RosterReport. Apunta por personaje (nombre completo, clase, nivel
 Decisiones: 2026-12-09. El juego no lo cubre; hay addons publicados (Alts Forever y otros), pero el usuario quiere uno propio, mínimo y con formato bajo nuestro control. Extras aprobados: oro, profesiones con nivel y equipo puesto. Formato validado por la sesión de la wiki (usa el SavedVariables mediante scripts/rosterreport-json.lua; v sube con cada cambio de formato). Publicación por push directo a main con OK por push, sin PR. Antes de publicar, el usuario cambió el nombre provisional (demasiado parecido al de otro addon) por RosterReport, con comandos /roster y /rosterreport.
 Bloqueada: []
 Fecha de creación: 2026-12-09T00:00:00+01:00
-Última modificación: 2026-12-09T00:00:00+01:00
+Última modificación: 2026-12-09T09:15:00+01:00
 ---
 
 # Inventario de los personajes
@@ -109,6 +109,19 @@ RosterReportDB = {
 - Lista de [[normas]] repasada: solo API del juego y lectura; ningún secreto se
   guarda (`issecretvalue` antes de cada valor); nada en combate; sin `OnUpdate` ni
   mensajes de addon; no se guarda el remitente del correo.
-- Pendiente: CI del commit, release `latest` con `RosterReport.zip` y prueba en el juego.
+- 2026-12-09: push de `c7248af` a `main`; CI `Verificar`, `Fugas` y `Publicar` en
+  verde; la release `latest` apunta a `c7248af` y trae `RosterReport.zip`.
+- 2026-12-09, prueba del usuario en el juego con 0.1.0 y dos personajes (brujo 33,
+  paladín 24): el fichero llegó a `results/` y `scripts/rosterreport-json.lua` lo
+  convierte sin errores. Nombre completo, clase, nivel, facción, oro, profesiones
+  (con las secundarias), bolsas, banco (49 y 51 objetos distintos en el brujo) y
+  equipo correctos, con nombres en español y `classID`. El segundo personaje solo
+  entró e hizo `/reload`: sus bolsas, equipo y ficha se guardaron igual, **no hace
+  falta escribir ningún comando**; banco y correo solo se leen al abrirlos.
+- Fallo encontrado: una ranura de equipo vacía devuelve el ID `0` y se guardaba
+  como objeto sin nombre. Corregido en 0.1.1 (se descartan los ID `<= 0` y se
+  limpian los ya guardados); probado con una simulación sobre los datos reales.
+- Pendiente: buzón con objetos (el del brujo se leyó, pero salió sin adjuntos),
+  ventana `/roster export`, y la 0.1.1 en el juego.
 
 ## Resultado

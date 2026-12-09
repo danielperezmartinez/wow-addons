@@ -2,7 +2,7 @@
 ## Title: RosterReport
 ## Notes: Records what each of your characters keeps in bags, bank, mail and gear, for use outside the game. Read only. /roster
 ## Author: wow-addons
-## Version: 0.1.0
+## Version: 0.1.1
 ## SavedVariables: RosterReportDB
 
 RosterReport.lua

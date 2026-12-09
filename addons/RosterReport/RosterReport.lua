@@ -52,6 +52,12 @@ local function plainNumber(v)
   if type(v) == "number" then return v end
 end
 
+-- An item ID: a positive number. Some empty equipment slots report 0 instead of nil.
+local function itemID(v)
+  v = plainNumber(v)
+  if v and v > 0 then return v end
+end
+
 local function plainString(v)
   v = plain(v)
   if type(v) == "string" and v ~= "" then return v end
@@ -99,7 +105,7 @@ end
 local function slotItem(bag, slot)
   local ok, info = pcall(Container.GetContainerItemInfo, bag, slot)
   if not ok or type(info) ~= "table" then return end
-  local id = plainNumber(info.itemID)
+  local id = itemID(info.itemID)
   if not id then return end
   return id, plainNumber(info.stackCount) or 1, plainString(info.hyperlink), plainNumber(info.quality)
 end
@@ -193,7 +199,7 @@ local function scanMail()
     if attached and attached > 0 then
       for a = 1, most do
         local name, id, _, count, quality = GetInboxItem(i, a)
-        id = plainNumber(id)
+        id = itemID(id)
         if id then
           totals[id] = (totals[id] or 0) + (plainNumber(count) or 1)
           noteItem(id, nil, plainString(name), plainNumber(quality))
@@ -210,7 +216,7 @@ local function scanEquip()
   local first, last = INVSLOT_FIRST_EQUIPPED or 1, INVSLOT_LAST_EQUIPPED or 19
   if INVSLOT_AMMO and INVSLOT_AMMO < first then first = INVSLOT_AMMO end
   for slot = first, last do
-    local id = plainNumber(GetInventoryItemID("player", slot))
+    local id = itemID(GetInventoryItemID("player", slot))
     if id then
       local count = 1
       if slot == INVSLOT_AMMO then count = plainNumber(GetInventoryItemCount("player", slot)) or 1 end
@@ -298,6 +304,13 @@ local function initDB()
   if type(db.chars) ~= "table" then db.chars = {} end
   if type(db.items) ~= "table" then db.items = {} end
   db.v = FORMAT
+  -- 0.1.0 could store item ID 0 (an empty equipment slot): drop it.
+  for _, c in pairs(db.chars) do
+    for _, place in ipairs(PLACES) do
+      if type(c) == "table" and type(c[place]) == "table" then c[place][0] = nil end
+    end
+  end
+  db.items[0] = nil
 end
 
 -- Drops dictionary entries no character holds any more, to keep the file small.
