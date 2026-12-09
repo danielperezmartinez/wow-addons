@@ -64,7 +64,11 @@ jobs:
       - name: Instalar mingw, NSIS y fontconfig
         # libfontconfig-dev: la compilación de Linux (clippy y pruebas) de Slint
         # la necesita; la de Windows, no.
-        run: sudo apt-get install -y -qq gcc-mingw-w64-x86-64 nsis libfontconfig-dev >/dev/null
+        # apt-get update: the runner image's package index can be stale and
+        # 404 on dependencies (it happened with uuid-dev).
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq gcc-mingw-w64-x86-64 nsis libfontconfig-dev >/dev/null
       - name: Clippy y pruebas
         run: |
           cd src/tools/addon-updater
@@ -216,6 +220,7 @@ jobs:
       - name: Compilar
         if: steps.cambios.outputs.publicar == 'true'
         run: |
+          sudo apt-get update -qq
           sudo apt-get install -y -qq gcc-mingw-w64-x86-64 nsis >/dev/null
           cd src/tools/addon-updater
           OUT="$GITHUB_WORKSPACE/dist" installer/build-windows.sh

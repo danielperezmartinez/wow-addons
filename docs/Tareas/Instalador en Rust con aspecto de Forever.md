@@ -163,6 +163,10 @@ actualización de la propia app.
   `AddonUpdater.exe` de C# 0.1.1. Arreglo: `libfontconfig-dev` en el job y en
   `installer/Dockerfile`; el job completo (clippy, pruebas y compilación para
   Windows) pasa en Docker con Ubuntu 24.04.
+- 2026-12-09, push de `2d19269`: Instalador volvió a fallar, esta vez al
+  instalar paquetes: el índice de apt del runner estaba desfasado y daba 404
+  en `uuid-dev` (dependencia de `libfontconfig-dev`). Arreglo: `apt-get update`
+  antes de instalar, en Instalador y en Publicar instalador.
 - Pendiente: CI del arreglo, release `instalador` con los dos ficheros y la
   prueba del usuario.
 
