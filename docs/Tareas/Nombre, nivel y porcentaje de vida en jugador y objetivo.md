@@ -1,11 +1,11 @@
 ---
 Nombre: Nombre, nivel y porcentaje de vida en jugador y objetivo
 Estado: En curso
-Resumen: En RaidStyleFrames, los marcos del jugador y del objetivo llevan el nombre arriba a la izquierda, el nivel (solo el número, sin círculo) arriba a la derecha y el porcentaje de vida de Blizzard en el centro; el texto de la barra de poder se oculta. Mascota y objetivo del objetivo no cambian. Implementado en 0.6.0; 0.6.1 muestra los textos de poder (y los de vida de mascota y objetivo del objetivo) solo con el ratón encima de la barra. Pendiente de prueba en el juego.
+Resumen: En RaidStyleFrames, los marcos del jugador y del objetivo llevan el nombre arriba a la izquierda, el nivel (solo el número, sin círculo) arriba a la derecha y el porcentaje de vida de Blizzard en el centro; el texto de la barra de poder se oculta. Mascota y objetivo del objetivo no cambian. Implementado en 0.6.0; 0.6.1 muestra los textos de poder (y los de vida de mascota y objetivo del objetivo) solo con el ratón encima de la barra. Probado en el juego fuera de combate el 2026-12-09 (bien); falta la prueba en combate con /rsf errors.
 Decisiones: 2026-12-09, a petición del usuario. Mascota y objetivo del objetivo se quedan como están (no caben nombre arriba y porcentaje). Sin porcentaje de maná. El porcentaje lo escribe Blizzard (opción "Texto de estado"); el addon no lee la vida. Sustituye a [[Nivel por encima de las barras]]. Tras la primera prueba (0.6.0, texto de estado "Ambos"): el usuario quiere seguir viendo el maná al pasar el ratón por la barra de poder, y el marco de la mascota mostraba vida y maná en los dos formatos, montados con el nombre.
 Bloqueada: []
 Fecha de creación: 2026-12-09T00:00:00+01:00
-Última modificación: 2026-12-09T00:00:00+01:00
+Última modificación: 2026-12-09T13:35:00+01:00
 ---
 
 # Nombre, nivel y porcentaje de vida en jugador y objetivo
@@ -97,6 +97,13 @@ combate.
 - 0.6.1: `luac5.1` OK y simulación local con el ratón entrando y saliendo de
   las barras, sin errores (2026-12-09). Lista de comprobación de [[normas]]
   repasada: solo alfa, sin leer valores.
-- Pendiente: CI de 0.6.1 y prueba en el juego del usuario.
+- CI del commit `f9b6182` (0.6.1): todo en verde; `latest` apunta a ese commit
+  y `versions.json` da RaidStyleFrames 0.6.1 (2026-12-09).
+- Prueba del usuario con 0.6.1 (2026-12-09, en ciudad, fuera de combate, texto
+  de estado "Ambos"): jugador y objetivo con nombre arriba, nivel a la derecha
+  sin círculo, porcentaje y valor de vida en medio, barra de poder limpia. Con el
+  ratón en la barra de poder del jugador sale el maná ("100%" y el valor). La
+  mascota y el objetivo del objetivo solo muestran el nombre.
+- Pendiente: entrar y salir de combate y revisar `/rsf errors`.
 
 ## Resultado

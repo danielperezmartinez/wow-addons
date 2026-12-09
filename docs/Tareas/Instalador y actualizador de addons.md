@@ -5,7 +5,7 @@ Resumen: Aplicación sencilla para el PC de juego (Windows) que instala y actual
 Decisiones: 2026-12-09. Idea del usuario; la lleva una sesión propia ("WoW addons: instalador"). 2026-12-09. Regla 6 comprobada; WowUp no cubre actualizar por addon ni exportar errores. El usuario elige app propia, C# WinForms .NET Framework 4.8 y release aparte "instalador", y aprueba el diseño.
 Bloqueada: []
 Fecha de creación: 2026-12-09T00:00:00+01:00
-Última modificación: 2026-12-09T12:30:00+01:00
+Última modificación: 2026-12-09T13:35:00+01:00
 ---
 
 # Instalador y actualizador de addons
@@ -194,7 +194,7 @@ Comprobado el 2026-12-09:
 ## Resultado
 
 AddonUpdater 0.1.0 publicado en la release `instalador` y en uso en el PC de
-juego. Mejoras posibles, sin tarea abierta: detectar la ruta del juego desde el
+juego. Se sustituirá por [[Instalador en Rust con aspecto de Forever]]. Mejoras posibles, sin tarea abierta: detectar la ruta del juego desde el
 registro de Battle.net y concordar los plurales del informe ("1 veces").
 
 ### 0.1.1: sin caché al comprobar (2026-12-09)
@@ -212,5 +212,6 @@ registro de Battle.net y concordar los plurales del informe ("1 veces").
   `Cache-Control: no-cache, no-store` y `Pragma: no-cache`. Las pruebas
   (.NET 8, sin esa caché) usan `HttpClientHandler`.
 - Verificación local: compila sin avisos y pasan las 77 comprobaciones.
-  Pendiente: CI, publicación en la release `instalador` y prueba del usuario
-  (con el instalador abierto, publicar un cambio y pulsar Comprobar).
+  CI del commit `5bb4f92` en verde y 0.1.1 publicado en la release
+  `instalador`. El usuario confirmó el 2026-12-09 que Comprobar ya detecta
+  la versión nueva (RaidStyleFrames 0.6.1) sin reiniciar el instalador.
