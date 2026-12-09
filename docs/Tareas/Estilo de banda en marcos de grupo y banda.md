@@ -1,11 +1,11 @@
 ---
 Nombre: Estilo de banda en marcos de grupo y banda
-Estado: Pendiente
+Estado: Archivada
 Resumen: Estudiar si conviene llevar la fórmula de RaidStyleFrames (texturas planas, borde de amenaza, nombre, etc.) a los marcos de grupo y de banda de Blizzard. Primero concretar con el usuario qué quiere cambiar, porque esos marcos ya tienen estilo de banda y muchas opciones nativas.
-Decisiones: Creada el 2026-11-28 a petición del usuario; se hará en otra sesión.
+Decisiones: Creada el 2026-11-28 a petición del usuario. El 2026-12-09 el usuario comprobó que las opciones nativas cubren lo que quería (barras de poder, color de clase y tamaño de todo, incluidos los iconos de auras). El nombre lo baja el icono de función; lo configurará él en el juego. Sin addon.
 Bloqueada: []
 Fecha de creación: 2026-11-28T00:00:00+01:00
-Última modificación: 2026-11-28T00:00:00+01:00
+Última modificación: 2026-12-09T00:00:00+01:00
 ---
 
 # Estilo de banda en marcos de grupo y banda
@@ -45,4 +45,13 @@ qué aportaría.
 
 ## Verificación
 
+Comprobado por el usuario en el juego el 2026-12-09. No hay cambios en `addons/`.
+
 ## Resultado
+
+Archivada sin addon (regla 6). En las opciones nativas de los marcos de banda
+están las barras de poder y el color de clase, y el tamaño del marco agranda
+también los iconos de bufos y perjuicios. El porcentaje de vida se montaba con
+el nombre porque el icono de función empuja el nombre hacia abajo; el usuario lo
+resolverá con la configuración del juego. Si no lo consigue, la idea era mover
+solo el texto del porcentaje al centro de la barra, fuera de combate.

@@ -5,8 +5,10 @@
 --   * Portrait and frame art are made transparent (never removed); pulsing status glows
 --     are hidden; the addon draws its own dark background and thin border.
 --   * Blizzard's threat flash keeps its logic but takes the raid aggro-border shape.
---   * The unit name sits inside the health bar, in white; the level indicator stays in
---     place but is drawn above the bars.
+--   * The unit name sits inside the health bar, in white. Player and target: name at the
+--     top left, level number at the top right (its circle is made transparent), and
+--     Blizzard's health status text centred in the bar; the power bar's status text is
+--     made transparent. Pet and target of target: name centred vertically, no level.
 -- Health colours: player = class; pet = green; target / target of target = class for
 -- players, reaction for NPCs, grey if tapped by others. Those unit facts are only used
 -- when they are NOT secret. If they are, the official selection colour is handed to the
@@ -30,6 +32,8 @@ local HIGHLIGHT_TEXTURE = "Interface\\RaidFrame\\Raid-FrameHighlights"
 local AGGRO_COORDS = { 0.00781250, 0.55468750, 0.00781250, 0.27343750 }
 
 local INSET = 2                       -- gap between the frame's box and ours
+local TEXT_PAD = 4                    -- gap between the health bar's edge and its texts
+local LEVEL_ROOM = 30                 -- room kept for the level number right of the name
 local GREEN = { 0, 0.8, 0 }           -- pets, and fallback when no colour can be used
 local TAPPED = { 0.5, 0.5, 0.5 }
 local REACTION = {                    -- used only if FACTION_BAR_COLORS is missing
@@ -146,7 +150,7 @@ local function totFrame() return first(TargetFrameToT, path(TargetFrame, "totFra
 
 local skins = {
   {
-    key = "player", unit = "player", powerHeight = 12, vehicle = true,
+    key = "player", unit = "player", powerHeight = 12, vehicle = true, textLayout = true,
     frame = function() return PlayerFrame end,
     health = function()
       return first(type(PlayerFrame_GetHealthBar) == "function" and PlayerFrame_GetHealthBar() or nil,
@@ -182,7 +186,7 @@ local skins = {
     color = petColor,
   },
   {
-    key = "target", unit = "target", powerHeight = 10,
+    key = "target", unit = "target", powerHeight = 10, textLayout = true,
     frame = function() return TargetFrame end,
     health = function()
       return first(path(TargetFrame, "healthbar"), path(targetMain(), "HealthBarsContainer", "HealthBar"),
@@ -361,12 +365,53 @@ local function levelPieces(skin)
   return found
 end
 
--- The level pieces sit below the enlarged bars. They are moved, in place, onto an own
--- frame drawn above both bars (also when Blizzard hides the power bar). Out of combat
--- only; Blizzard keeps updating them. Original parents are restored in a vehicle.
+-- Level pieces worth keeping where the texts are rearranged: the number and the skull
+-- shown for very high levels. The rest (circle, ring...) only decorate. Names only.
+local function isLevelMark(piece)
+  local name = debugName(piece)
+  return piece:GetObjectType() == "FontString" or name:find("HighLevel", 1, true) ~= nil
+    or name:find("Skull", 1, true) ~= nil
+end
+
+-- Decorative level pieces that are made transparent (player and target only).
+local function levelDecorations(skin)
+  local list = {}
+  if not skin.textLayout then return list end
+  for _, piece in ipairs(rt[skin].levelPieces or {}) do
+    if not isLevelMark(piece) then list[#list + 1] = piece end
+  end
+  return list
+end
+
+-- Blizzard's health status text ("Status text" interface option): the bar's own field,
+-- or the container's text in clients that keep it there.
+local function healthText(health)
+  return first(path(health, "TextString"), path(healthContainer(health), "HealthBarText"))
+end
+
+-- The power bar's status texts, made transparent on player and target.
+local function powerTexts(skin)
+  local power = skin.power()
+  return compact({ path(power, "TextString"), path(power, "LeftText"), path(power, "RightText") })
+end
+
+-- The level pieces and the health text sit below the enlarged bars. They are moved onto
+-- an own frame drawn above both bars (also when Blizzard hides the power bar). Player
+-- and target also get them placed: level number top right, health text centred.
+-- Out of combat only; Blizzard keeps updating them. Restored in a vehicle.
 local savedParents = {}
 
-local function raiseLevel(skin, health, power)
+local function raise(r, piece)
+  if not savedParents[piece] then
+    local layer, sub = piece:GetDrawLayer()
+    savedParents[piece] = { piece:GetParent(), layer, sub }
+  end
+  piece:SetParent(r.overlay)
+  if piece:GetObjectType() == "FontString" then piece:SetDrawLayer("OVERLAY", 7)
+  else piece:SetDrawLayer("OVERLAY", 6) end
+end
+
+local function raiseTexts(skin, health, power)
   local r = rt[skin]
   if not r.overlay then
     r.overlay = CreateFrame("Frame", nil, skin.frame())
@@ -377,24 +422,36 @@ local function raiseLevel(skin, health, power)
   r.overlay:SetFrameLevel(level + 2)
   r.levelPieces = r.levelPieces or levelPieces(skin)
   for _, piece in ipairs(r.levelPieces) do
-    if not savedParents[piece] then
-      local layer, sub = piece:GetDrawLayer()
-      savedParents[piece] = { piece:GetParent(), layer, sub }
+    raise(r, piece)
+    if skin.textLayout and isLevelMark(piece) then
+      savePoints(piece)
+      piece:ClearAllPoints()
+      piece:SetPoint("TOPRIGHT", health, "TOPRIGHT", -TEXT_PAD, -3)
+      if piece:GetObjectType() == "FontString" then piece:SetJustifyH("RIGHT") end
     end
-    piece:SetParent(r.overlay)
-    if piece:GetObjectType() == "FontString" then piece:SetDrawLayer("OVERLAY", 7)
-    else piece:SetDrawLayer("OVERLAY", 6) end
+  end
+  local text = skin.textLayout and healthText(health)
+  if text then
+    raise(r, text)
+    savePoints(text)
+    text:ClearAllPoints()
+    text:SetPoint("CENTER", health, "CENTER", 0, 0)
+    r.healthText = text
   end
   return #r.levelPieces
 end
 
-local function restoreLevel(skin)
-  for _, piece in ipairs(rt[skin].levelPieces or {}) do
+local function restoreTexts(skin)
+  local r = rt[skin]
+  local pieces = { r.healthText }
+  for _, piece in ipairs(r.levelPieces or {}) do pieces[#pieces + 1] = piece end
+  for _, piece in ipairs(pieces) do
     local saved = savedParents[piece]
     if saved then
       piece:SetParent(saved[1])
       if saved[2] then piece:SetDrawLayer(saved[2], saved[3]) end
     end
+    restorePoints(piece)
   end
 end
 
@@ -416,7 +473,7 @@ local function applyLayout(skin)
       restorePoints(container); restorePoints(health); restorePoints(power)
       for _, pair in ipairs(masks) do restoreTex(pair[1]) end
       restoreTex(flash)
-      restoreLevel(skin)
+      restoreTexts(skin)
       applying = false
       r.layoutApplied = false
     end
@@ -459,20 +516,33 @@ local function applyLayout(skin)
     flash:SetPoint("TOPLEFT", health, "TOPLEFT", -1, 1)
     flash:SetPoint("BOTTOMRIGHT", power or health, "BOTTOMRIGHT", 1, -1)
   end
-  local levels = raiseLevel(skin, health, power)
+  local levels = raiseTexts(skin, health, power)
   applying = false
   r.layoutApplied = true
   r.state.layout = (debugName(bounds):find("Selection", 1, true) and "edit box" or "frame")
     .. ", " .. (container and "container" or "bar") .. ", " .. #masks .. " masks, flash " .. (flash and "ok" or "-")
     .. ", level " .. levels
+    .. (skin.textLayout and (", hp text " .. (r.healthText and "centred" or "not found")
+      .. ", mp texts " .. #powerTexts(skin)) or "")
 end
 
 -- Decorations are made transparent, and again whenever Blizzard restores their alpha
--- (it does for the target portrait).
+-- (it does for the target portrait). Player and target also lose the level circle and
+-- the power bar's status text. Only alpha changes: Blizzard keeps showing, hiding and
+-- updating them.
+local function hiddenRegions(skin)
+  local list = compact(skin.decorations())
+  for _, region in ipairs(levelDecorations(skin)) do list[#list + 1] = region end
+  if skin.textLayout then
+    for _, region in ipairs(powerTexts(skin)) do list[#list + 1] = region end
+  end
+  return list
+end
+
 local function applyArt(skin)
   local alpha = inVehicle(skin) and 1 or 0
   applying = true
-  for _, region in ipairs(compact(skin.decorations())) do region:SetAlpha(alpha) end
+  for _, region in ipairs(hiddenRegions(skin)) do region:SetAlpha(alpha) end
   applying = false
 end
 
@@ -501,7 +571,7 @@ end
 local function applyBox(skin)
   local r = rt[skin]
   local frame, health, power = skin.frame(), skin.health(), skin.power()
-  local regions = compact(skin.decorations())
+  local regions = hiddenRegions(skin)
   if inVehicle(skin) then
     applyArt(skin)
     if r.box then r.box:Hide() end
@@ -535,8 +605,15 @@ local function applyName(skin)
   if inVehicle(skin) then s.name = "vehicle"; return end
   applying = true
   name:ClearAllPoints()
-  name:SetPoint("LEFT", health, "LEFT", 4, 0)
-  name:SetPoint("RIGHT", health, "RIGHT", -4, 0)
+  if skin.textLayout then
+    -- Top left, leaving room for the level number on the right.
+    name:SetPoint("TOPLEFT", health, "TOPLEFT", TEXT_PAD, -3)
+    name:SetPoint("TOPRIGHT", health, "TOPRIGHT", -LEVEL_ROOM, -3)
+    name:SetWordWrap(false)
+  else
+    name:SetPoint("LEFT", health, "LEFT", TEXT_PAD, 0)
+    name:SetPoint("RIGHT", health, "RIGHT", -TEXT_PAD, 0)
+  end
   name:SetJustifyH("LEFT")
   name:SetTextColor(1, 1, 1)
   name:SetShadowColor(0, 0, 0, 1)
@@ -624,6 +701,22 @@ local function installHooks()
       hookMethods(region, { "SetAlpha", "Show", "SetShown" }, function() applyArt(skin) end)
     end
     hookMethods(skin.name(), { "SetPoint", "SetTextColor" }, function() applyName(skin) end)
+    -- Level pieces are found once, while still under Blizzard's parents.
+    local r = rt[skin]
+    r.levelPieces = r.levelPieces or levelPieces(skin)
+    if skin.textLayout then
+      for _, piece in ipairs(r.levelPieces) do
+        if isLevelMark(piece) then
+          hookMethods(piece, { "SetPoint" }, layout)
+        else
+          hookMethods(piece, { "SetAlpha" }, function() applyArt(skin) end)
+        end
+      end
+      hookMethods(healthText(health), { "SetPoint" }, layout)
+      for _, region in ipairs(powerTexts(skin)) do
+        hookMethods(region, { "SetAlpha" }, function() applyArt(skin) end)
+      end
+    end
   end
   local player = skinOf("player")
   hookGlobal("PlayerFrame_ToPlayerArt", function() applySkin(player) end)

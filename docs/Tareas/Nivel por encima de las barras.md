@@ -1,11 +1,11 @@
 ---
 Nombre: Nivel por encima de las barras
-Estado: En curso
+Estado: Archivada
 Resumen: En RaidStyleFrames el círculo del nivel (jugador y objetivo) queda por debajo de la barra de poder ampliada. Subirlo de capa o recolocarlo, sin tocar su lógica.
-Decisiones: Creada el 2026-11-28 a partir de las capturas del usuario. El mismo día eligió la opción 1: mismo sitio, por encima de las barras (tapa un poco el maná). Implementado en RaidStyleFrames 0.4.5, pendiente de prueba.
+Decisiones: Creada el 2026-11-28 a partir de las capturas del usuario. El mismo día eligió la opción 1: mismo sitio, por encima de las barras (tapa un poco el maná). Implementado en RaidStyleFrames 0.4.5. El 2026-12-09 el usuario cambió de idea: el círculo sigue tapando parte de la barra de poder, y el nivel pasa a ser solo el número arriba a la derecha, en [[Nombre, nivel y porcentaje de vida en jugador y objetivo]].
 Bloqueada: []
 Fecha de creación: 2026-11-28T00:00:00+01:00
-Última modificación: 2026-11-28T00:00:00+01:00
+Última modificación: 2026-12-09T00:00:00+01:00
 ---
 
 # Nivel por encima de las barras
@@ -64,3 +64,8 @@ barra de poder, en los marcos de
   combate para identificarlas antes de tocar nada.
 
 ## Resultado
+
+Archivada el 2026-12-09: sustituida por
+[[Nombre, nivel y porcentaje de vida en jugador y objetivo]], que quita el
+círculo y recoloca el número. Las piezas sin identificar (aro blanco en el
+jugador, trazo en el objetivo del objetivo) se revisan en esa prueba.
