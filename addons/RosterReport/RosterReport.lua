@@ -593,22 +593,8 @@ local function showExport()
   exportFrame.edit:HighlightText()
 end
 
--- The addon's entry in the game's addon menu by the minimap (## AddonCompartmentFunc in
--- the .toc): a click opens or closes the export window.
-function RosterReport_OnAddonCompartmentClick()
-  if not db then return end
+local function toggleExport()
   if exportFrame and exportFrame:IsShown() then exportFrame:Hide() else showExport() end
-end
-
-function RosterReport_OnAddonCompartmentEnter(_, button)
-  GameTooltip:SetOwner(button or UIParent, "ANCHOR_LEFT")
-  GameTooltip:SetText("RosterReport")
-  GameTooltip:AddLine("Click: export window (Ctrl+C to copy).", 1, 1, 1)
-  GameTooltip:Show()
-end
-
-function RosterReport_OnAddonCompartmentLeave()
-  GameTooltip:Hide()
 end
 
 ------------------------------------------------------------------------------------------
@@ -678,7 +664,7 @@ SlashCmdList.ROSTERREPORT = function(msg)
   elseif cmd == "" or cmd == "status" then
     printStatus()
   elseif cmd == "export" then
-    showExport()
+    toggleExport()
   elseif cmd == "debug" then
     printDebug()
   elseif cmd == "forget" and rest ~= "" then
@@ -694,4 +680,81 @@ SlashCmdList.ROSTERREPORT = function(msg)
   else
     p("/roster: status | export: copy window | forget <Name Surname> | debug")
   end
+end
+
+------------------------------------------------------------------------------------------
+-- Command menu: the addon's entry in the game's addon menu by the minimap
+-- (## AddonCompartmentFunc in the .toc) opens a menu with every /roster command, grouped
+-- in sections. Menu texts are in Spanish (read by the user). Each item calls the same
+-- handler as its slash command; forgetting a character asks for confirmation first.
+------------------------------------------------------------------------------------------
+local function run(cmd) SlashCmdList.ROSTERREPORT(cmd) end
+
+StaticPopupDialogs.ROSTERREPORT_FORGET = {
+  text = "¿Olvidar a %s?\nSe borra todo lo apuntado de ese personaje.",
+  button1 = YES or "Sí",
+  button2 = NO or "No",
+  OnAccept = function(_, name) run("forget " .. name) end,
+  timeout = 0,
+  whileDead = true,
+  hideOnEscape = true,
+}
+
+-- A menu button with a tooltip saying what it does and its command.
+local function commandItem(parent, text, cmd, hint, onClick)
+  local button = parent:CreateButton(text, onClick or (cmd and function() run(cmd) end) or nil)
+  if button.SetTooltip then
+    button:SetTooltip(function(tooltip)
+      tooltip:SetText(text)
+      tooltip:AddLine(hint, 1, 1, 1, true)
+      if cmd then tooltip:AddLine("/roster" .. (cmd ~= "" and (" " .. cmd) or ""), 0.4, 0.8, 1) end
+    end)
+  end
+  return button
+end
+
+local function buildMenu(_, root)
+  root:CreateTitle("RosterReport")
+  root:CreateTitle("Datos")
+  commandItem(root, "Ventana de exportar", "export",
+    "Abre o cierra la ventana con los datos en texto para copiar (Ctrl+C).")
+  commandItem(root, "Estado de los personajes", "",
+    "Escribe en el chat qué hay apuntado de cada personaje y cuándo se vio.")
+  local forget = commandItem(root, "Olvidar personaje", nil,
+    "Borra lo apuntado de otro personaje (pide confirmación). El actual no se puede olvidar.")
+  local others = 0
+  for _, key in ipairs(sortedKeys(db and db.chars or {})) do
+    if key ~= charKey then
+      others = others + 1
+      commandItem(forget, key, nil, "Pide confirmación antes de borrar.", function()
+        StaticPopup_Show("ROSTERREPORT_FORGET", key, nil, key)
+      end)
+    end
+  end
+  if others == 0 then
+    local none = forget:CreateButton("(no hay otros personajes)")
+    if none.SetEnabled then none:SetEnabled(false) end
+  end
+  root:CreateDivider()
+  root:CreateTitle("Diagnóstico")
+  commandItem(root, "Información técnica", "debug",
+    "Escribe en el chat datos de la API para revisar fallos (bolsas, banco, correo, profesiones).")
+end
+
+function RosterReport_OnAddonCompartmentClick()
+  if not db then return end
+  if not (MenuUtil and MenuUtil.CreateContextMenu) then toggleExport(); return end
+  -- Next frame, so the addon menu closing after this click does not close ours too.
+  C_Timer.After(0, function() MenuUtil.CreateContextMenu(UIParent, buildMenu) end)
+end
+
+function RosterReport_OnAddonCompartmentEnter(_, button)
+  GameTooltip:SetOwner(button or UIParent, "ANCHOR_LEFT")
+  GameTooltip:SetText("RosterReport")
+  GameTooltip:AddLine("Clic: menú de comandos (exportar, estado, diagnóstico).", 1, 1, 1)
+  GameTooltip:Show()
+end
+
+function RosterReport_OnAddonCompartmentLeave()
+  GameTooltip:Hide()
 end

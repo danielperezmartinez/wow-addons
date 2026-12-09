@@ -2,8 +2,12 @@
 ## Title: RaidStyleFrames
 ## Notes: Raid-style look for Blizzard's player, pet, target and target-of-target frames. Visual only. /rsf
 ## Author: wow-addons
-## Version: 0.6.1
+## Version: 0.7.0
 ## SavedVariables: RaidStyleFramesErrors
+## IconTexture: Interface\Icons\INV_Misc_Gear_01
+## AddonCompartmentFunc: RaidStyleFrames_OnAddonCompartmentClick
+## AddonCompartmentFuncOnEnter: RaidStyleFrames_OnAddonCompartmentEnter
+## AddonCompartmentFuncOnLeave: RaidStyleFrames_OnAddonCompartmentLeave
 
 ErrorLog.lua
 RaidStyleFrames.lua

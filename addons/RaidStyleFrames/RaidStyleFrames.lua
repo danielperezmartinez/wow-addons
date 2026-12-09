@@ -20,6 +20,8 @@
 -- on Blizzard frames). Layout changes happen only out of combat (deferred to
 -- PLAYER_REGEN_ENABLED); colours may change in combat. In a vehicle the player frame
 -- gets Blizzard's look and layout back.
+-- The addon's entry in the game's addon menu by the minimap opens a menu with the
+-- /rsf commands.
 -- /rsf (or /pcc) prints a short diagnostic for in-game tests; /rsf scan <frame> lists the
 -- visible pieces of a frame by name; /rsf errors [clear|test] shows the error log
 -- (ErrorLog.lua).
@@ -888,4 +890,61 @@ SlashCmdList.RAIDSTYLEFRAMES = function(msg)
     p("   size " .. sizeInfo(skin))
   end
   p("hooks: " .. hookCount .. (InCombatLockdown() and " (in combat)" or ""))
+end
+
+----------------------------------------------------------------------------------------
+-- Command menu: the addon's entry in the game's addon menu by the minimap
+-- (## AddonCompartmentFunc in the .toc) opens a menu with every /rsf command, grouped
+-- in sections. Menu texts are in Spanish (read by the user). Each item calls the same
+-- handler as its slash command.
+----------------------------------------------------------------------------------------
+local function run(cmd) SlashCmdList.RAIDSTYLEFRAMES(cmd) end
+
+-- A menu button that runs "/rsf <cmd>", with a tooltip saying what it does and its command.
+local function commandItem(parent, text, cmd, hint)
+  local button = parent:CreateButton(text, cmd and function() run(cmd) end or nil)
+  if button.SetTooltip then
+    button:SetTooltip(function(tooltip)
+      tooltip:SetText(text)
+      tooltip:AddLine(hint, 1, 1, 1, true)
+      if cmd then tooltip:AddLine("/rsf" .. (cmd ~= "" and (" " .. cmd) or ""), 0.4, 0.8, 1) end
+    end)
+  end
+  return button
+end
+
+local function buildMenu(_, root)
+  root:CreateTitle("RaidStyleFrames")
+  root:CreateTitle("Diagnóstico")
+  commandItem(root, "Estado de los marcos", "",
+    "Vuelve a aplicar el estilo y escribe en el chat el estado de cada marco.")
+  local scanMenu = commandItem(root, "Listar piezas", nil,
+    "Escribe en el chat las piezas visibles de un marco, por su nombre.")
+  commandItem(scanMenu, "Jugador", "scan player", "Piezas visibles del marco del jugador.")
+  commandItem(scanMenu, "Mascota", "scan pet", "Piezas visibles del marco de la mascota.")
+  commandItem(scanMenu, "Objetivo", "scan target", "Piezas visibles del marco del objetivo.")
+  commandItem(scanMenu, "Objetivo del objetivo", "scan tot", "Piezas visibles del marco del objetivo del objetivo.")
+  root:CreateDivider()
+  root:CreateTitle("Errores")
+  commandItem(root, "Ver errores", "errors", "Escribe en el chat los errores guardados del addon.")
+  commandItem(root, "Borrar errores", "errors clear", "Vacía el registro de errores del addon.")
+  commandItem(root, "Provocar error de prueba", "errors test",
+    "Lanza un error controlado para comprobar que el registro funciona.")
+end
+
+function RaidStyleFrames_OnAddonCompartmentClick()
+  if not (MenuUtil and MenuUtil.CreateContextMenu) then run(""); return end
+  -- Next frame, so the addon menu closing after this click does not close ours too.
+  C_Timer.After(0, function() MenuUtil.CreateContextMenu(UIParent, buildMenu) end)
+end
+
+function RaidStyleFrames_OnAddonCompartmentEnter(_, button)
+  GameTooltip:SetOwner(button or UIParent, "ANCHOR_LEFT")
+  GameTooltip:SetText("RaidStyleFrames")
+  GameTooltip:AddLine("Clic: menú de comandos (diagnóstico y errores).", 1, 1, 1)
+  GameTooltip:Show()
+end
+
+function RaidStyleFrames_OnAddonCompartmentLeave()
+  GameTooltip:Hide()
 end

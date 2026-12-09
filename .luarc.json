@@ -18,6 +18,9 @@
     "SLASH_RAIDSTYLEFRAMES1",
     "SLASH_RAIDSTYLEFRAMES2",
     "RaidStyleFramesErrors",
+    "RaidStyleFrames_OnAddonCompartmentClick",
+    "RaidStyleFrames_OnAddonCompartmentEnter",
+    "RaidStyleFrames_OnAddonCompartmentLeave",
     "SLASH_ROSTERREPORT1",
     "SLASH_ROSTERREPORT2"
   ],
