@@ -1,8 +1,9 @@
 -- RosterReport: records, for each character of the account, what it keeps in its bags, bank,
 -- mailbox and equipped gear, plus its class, level, gold, professions, currencies and
 -- reputations. The data is saved in RosterReportDB (account-wide SavedVariables) to be read
--- outside the game (scripts/rosterreport-json.lua in the repo), or copied from the /roster
--- export window.
+-- outside the game. The /roster export window shows all of it as JSON, ready to copy, so
+-- the file does not have to be fetched; scripts/rosterreport-json.lua in the repo makes
+-- the same JSON from the saved file.
 --
 -- Read only: it never moves items, takes mail or acts for the player. It only reads
 -- what the game shows the player, out of combat (scans asked for in combat wait for
@@ -680,7 +681,12 @@ end)
 frame:RegisterEvent("ADDON_LOADED")
 
 ------------------------------------------------------------------------------------------
--- Export window: the data as tab-separated text, selected, ready for Ctrl+C.
+-- Export window: the whole of RosterReportDB, the same data as the saved file, as JSON,
+-- selected, ready for Ctrl+C. It is how the data leaves the game without looking for the
+-- file under WTF. The JSON is the one scripts/rosterreport-json.lua makes from the saved
+-- file (same keys, order and values), only without indentation: one value per line and
+-- no leading spaces, so that pasting it somewhere that trims spaces does not change it.
+-- Keep both encoders in step.
 ------------------------------------------------------------------------------------------
 
 local function sortedKeys(t, less)
@@ -690,59 +696,63 @@ local function sortedKeys(t, less)
   return keys
 end
 
+local ALWAYS_ARRAY = { professions = true }
+local JSON_ESCAPES = { ['"'] = '\\"', ["\\"] = "\\\\", ["\n"] = "\\n", ["\r"] = "\\r", ["\t"] = "\\t" }
+
+local function jsonString(s)
+  return '"' .. s:gsub('[%c"\\]', function(c)
+    return JSON_ESCAPES[c] or ("\\u%04x"):format(c:byte())
+  end) .. '"'
+end
+
+local function keyLess(a, b)
+  local ta, tb = type(a), type(b)
+  if ta ~= tb then return ta == "number" end
+  return a < b
+end
+
+-- Appends v to out. Only the fields in ALWAYS_ARRAY are arrays: an item map whose IDs
+-- happened to be 1..n must still come out as an object.
+local function jsonValue(v, out, asArray)
+  local kind = type(v)
+  if kind == "table" then
+    local open, close, list = "{", "}", nil
+    if asArray then
+      open, close, list = "[", "]", {}
+      for i = 1, #v do list[i] = i end
+    else
+      list = sortedKeys(v, keyLess)
+    end
+    if #list == 0 then out[#out + 1] = open .. close; return end
+    out[#out + 1] = open .. "\n"
+    for i, k in ipairs(list) do
+      if i > 1 then out[#out + 1] = ",\n" end
+      if not asArray then out[#out + 1] = jsonString(tostring(k)) .. ": " end
+      jsonValue(v[k], out, not asArray and ALWAYS_ARRAY[k])
+    end
+    out[#out + 1] = "\n" .. close
+  elseif kind == "string" then
+    out[#out + 1] = jsonString(v)
+  elseif kind == "number" then
+    if v ~= v or v == math.huge or v == -math.huge then
+      out[#out + 1] = "null"
+    elseif v == math.floor(v) then
+      out[#out + 1] = ("%d"):format(v)
+    else
+      out[#out + 1] = ("%.14g"):format(v)
+    end
+  elseif kind == "boolean" then
+    out[#out + 1] = tostring(v)
+  else
+    out[#out + 1] = "null"
+  end
+end
+
 local function exportText()
-  local lines = { "personaje\tclase\tnivel\tsitio\titemID\tobjeto\tcalidad\tcantidad\tvisto" }
-  local function itemLess(a, b)
-    local na, nb = db.items[a] and db.items[a].name or "", db.items[b] and db.items[b].name or ""
-    if na ~= nb then return na < nb end
-    return a < b
-  end
-  for _, key in ipairs(sortedKeys(db.chars)) do
-    local c = db.chars[key]
-    for _, place in ipairs(PLACES) do
-      local items = c[place]
-      local seen = c.seen and c.seen[place]
-      if place == "mail" and c.seen and c.seen.mailSent and c.seen.mailSent > (seen or 0) then
-        seen = c.seen.mailSent       -- updated by mail from another own character since
-      end
-      if type(items) == "table" and seen then
-        local when = date("%Y-%m-%d %H:%M", seen)
-        for _, id in ipairs(sortedKeys(items, itemLess)) do
-          local item = db.items[id] or {}
-          lines[#lines + 1] = table.concat({ key, c.class or "", tostring(c.level or ""), place,
-            tostring(id), item.name or "", tostring(item.quality or ""), tostring(items[id]), when }, "\t")
-        end
-      end
-    end
-    -- Currencies and reputations use the same columns: the ID column holds the currency or
-    -- faction ID; for reputations "calidad" holds the rank and "cantidad" value/max.
-    for _, kind in ipairs({ "currencies", "reputations" }) do
-      local rows = c[kind]
-      local seen = c.seen and c.seen[kind]
-      if type(rows) == "table" and seen then
-        local when = date("%Y-%m-%d %H:%M", seen)
-        local function nameLess(a, b)
-          local na, nb = rows[a].name or "", rows[b].name or ""
-          if na ~= nb then return na < nb end
-          return a < b
-        end
-        for _, id in ipairs(sortedKeys(rows, nameLess)) do
-          local row = rows[id]
-          local quality, amount
-          if kind == "currencies" then
-            quality, amount = "", tostring(row.quantity or "")
-          else
-            quality = row.rankName or tostring(row.rank or "")
-            amount = tostring(row.value or "") .. (row.max and ("/" .. row.max) or "")
-          end
-          lines[#lines + 1] = table.concat({ key, c.class or "", tostring(c.level or ""),
-            kind == "currencies" and "currency" or "reputation", tostring(id), row.name or "", quality, amount,
-            when }, "\t")
-        end
-      end
-    end
-  end
-  return table.concat(lines, "\n"), #lines - 1
+  pruneItems()        -- as in the saved file, which is written after pruning at logout
+  local out = {}
+  jsonValue(db, out)
+  return table.concat(out)
 end
 
 local exportFrame
@@ -780,8 +790,9 @@ local function showExport()
     tinsert(UISpecialFrames, "RosterReportExportFrame")
     exportFrame = f
   end
-  local text, rows = exportText()
-  exportFrame.title:SetText(("RosterReport: %d rows. Ctrl+C to copy, Esc to close."):format(rows))
+  local text = exportText()
+  exportFrame.title:SetText(("RosterReport: all data (JSON, %d KB). Ctrl+C to copy, Esc to close.")
+    :format(math.ceil(#text / 1024)))
   exportFrame:Show()
   exportFrame.edit:SetText(text)
   exportFrame.edit:SetFocus()
@@ -948,7 +959,7 @@ local function buildMenu(_, root)
   root:CreateTitle("RosterReport")
   root:CreateTitle("Datos")
   commandItem(root, "Ventana de exportar", "export",
-    "Abre o cierra la ventana con los datos en texto para copiar (Ctrl+C).")
+    "Abre o cierra la ventana con todos los datos, lo mismo que el archivo guardado, para copiarlos con Ctrl+C.")
   commandItem(root, "Estado de los personajes", "",
     "Escribe en el chat qué hay apuntado de cada personaje y cuándo se vio.")
   local forget = commandItem(root, "Olvidar personaje", nil,

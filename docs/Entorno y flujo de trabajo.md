@@ -37,6 +37,13 @@ explica el porqué y los escollos conocidos.
   (normalmente a su carpeta de descargas).
 - Se copian a `results/` del checkout principal, que no se versiona: llevan el
   nombre de la cuenta y de los personajes. Nunca se suben ni se pegan en la bóveda.
+- Lo habitual, sin embargo, es no buscar el archivo: el addon tiene una ventana con
+  lo mismo que el archivo (regla en [[README#2. Entorno de trabajo]]) y el usuario
+  copia el texto y lo trae al PC de desarrollo. En RosterReport es el JSON que da
+  `scripts/rosterreport-json.lua`, sin sangría. Escollo: al pasar a texto plano,
+  algunos programas parten las líneas largas por los espacios (se vio con la tabla
+  de la 0.4.0); la versión con formato del texto conserva las líneas enteras, y por
+  eso las líneas de la ventana son cortas.
 
 ## Herramientas en el PC de desarrollo
 

@@ -1,11 +1,11 @@
 ---
 Nombre: Inventario de los personajes
 Estado: En curso
-Resumen: Addon RosterReport. Apunta por personaje (nombre completo, clase, nivel, oro, profesiones, monedas y reputaciones) lo que lleva en bolsas, banco, correo y equipo, con ID, nombre esES y cantidad, para que la wiki personal del usuario ayude a repartir materiales entre personajes. SavedVariables más ventana de exportar (TSV) y un conversor a JSON en scripts/. 0.4.0 (formato v3, monedas y reputaciones) pendiente de la prueba en el juego.
-Decisiones: 2026-12-09. El juego no lo cubre; hay addons publicados (Alts Forever y otros), pero el usuario quiere uno propio, mínimo y con formato bajo nuestro control. Extras aprobados: oro, profesiones con nivel y equipo puesto. Formato validado por la sesión de la wiki (usa el SavedVariables mediante scripts/rosterreport-json.lua; v sube con cada cambio de formato). Publicación por push directo a main con OK por push, sin PR. Antes de publicar, el usuario cambió el nombre provisional (demasiado parecido al de otro addon) por RosterReport, con comandos /roster y /rosterreport. 2026-12-09: a petición de la sesión de la wiki, 0.4.0 añade monedas (sobre todo Favor de mercader, 3402) y todas las reputaciones (formato v3); solo se leen las filas que el juego lista, sin desplegar ni plegar las cabeceras del jugador.
+Resumen: Addon RosterReport. Apunta por personaje (nombre completo, clase, nivel, oro, profesiones, monedas y reputaciones) lo que lleva en bolsas, banco, correo y equipo, con ID, nombre esES y cantidad, para que la wiki personal del usuario ayude a repartir materiales entre personajes. SavedVariables y una ventana de exportar con lo mismo en JSON (0.5.0; antes, una tabla TSV), igual al que da el conversor de scripts/ a partir del archivo. 0.4.0 (formato v3, monedas y reputaciones) probada en el juego con un personaje; 0.5.0 pendiente de la prueba.
+Decisiones: 2026-12-09. El juego no lo cubre; hay addons publicados (Alts Forever y otros), pero el usuario quiere uno propio, mínimo y con formato bajo nuestro control. Extras aprobados: oro, profesiones con nivel y equipo puesto. Formato validado por la sesión de la wiki (usa el SavedVariables mediante scripts/rosterreport-json.lua; v sube con cada cambio de formato). Publicación por push directo a main con OK por push, sin PR. Antes de publicar, el usuario cambió el nombre provisional (demasiado parecido al de otro addon) por RosterReport, con comandos /roster y /rosterreport. 2026-12-09: a petición de la sesión de la wiki, 0.4.0 añade monedas (sobre todo Favor de mercader, 3402) y todas las reputaciones (formato v3); solo se leen las filas que el juego lista, sin desplegar ni plegar las cabeceras del jugador. 2026-12-09, norma del proyecto recordada por el usuario: la ventana muestra lo mismo que el archivo, para no tener que buscarlo; 0.5.0 cambia la tabla TSV por el JSON completo.
 Bloqueada: []
 Fecha de creación: 2026-12-09T00:00:00+01:00
-Última modificación: 2026-12-09T20:35:00+01:00
+Última modificación: 2026-12-09T21:00:00+01:00
 ---
 
 # Inventario de los personajes
@@ -80,9 +80,13 @@ RosterReportDB = {
   basta abrirlo una vez por personaje.
 - Botón: entrada en el menú de addons del minimapa (`AddonCompartmentFunc`) que
   abre o cierra la ventana de exportar.
-- Llegada a este PC: el SavedVariables vuelve a mano a `results/`, y
-  `scripts/rosterreport-json.lua` lo pasa a JSON para la wiki. Alternativa: ventana
-  `/roster export` con texto TSV para copiar y pegar.
+- Llegada a este PC: la ventana `/roster export` (o el botón del menú de addons)
+  muestra todo `RosterReportDB` en JSON, el mismo que da
+  `scripts/rosterreport-json.lua` a partir del archivo (mismas claves, orden y
+  valores), sin sangría y con un valor por línea; el usuario lo copia y lo trae como
+  texto (0.5.0). El archivo sigue sirviendo: vuelve a mano a `results/` y el
+  conversor lo pasa a JSON. Hasta la 0.4.0 la ventana daba una tabla TSV con menos
+  datos.
 - Comandos: `/roster` (estado), `/roster export`, `/roster forget <Nombre
   Apellido>`, `/roster debug` (sonda: bolsas, pestañas, cartas, profesiones, monedas y
   reputaciones).
@@ -121,17 +125,18 @@ RosterReportDB = {
    la fecha del banco.
 5. Abre el buzón (mejor con alguna carta con objetos) y escribe `/roster`: sale
    la fecha del correo.
-6. Escribe `/roster export`: se abre una ventana con texto ya seleccionado.
-   Pulsa Ctrl+C, pégalo en un Bloc de notas y mira si los nombres salen en
-   español. Cierra la ventana con la X o Esc.
+6. Escribe `/roster export`: se abre una ventana con texto ya seleccionado
+   (desde la 0.5.0, el JSON con todos los datos). Pulsa Ctrl+C, pégalo en un Bloc
+   de notas y mira si los nombres salen en español. Cierra la ventana con la X o
+   Esc.
 7. Cambia a otro personaje y repite los pasos 2 a 5.
 8. (0.4.0) Con cada personaje: abre la ventana de monedas y la de reputación
    (`C`, pestañas «Monedas» y «Reputación») y despliega cualquier cabecera
    plegada; escribe `/roster debug` y apunta las líneas `C_CurrencyInfo`,
    `currency 3402` y `reputation via …` con sus `faction`.
-9. Sal al menú de personajes (o `/reload`) y copia
-   `World of Warcraft\_forever_\WTF\Account\<CUENTA>\SavedVariables\RosterReport.lua`
-   al PC de desarrollo. Cuéntame en una frase qué viste y si salió algún error.
+9. Con el último personaje, abre la ventana de exportar, pulsa Ctrl+C y trae el
+   texto al PC de desarrollo. No hace falta buscar el archivo. Cuéntame en una
+   frase qué viste y si salió algún error.
 
 ## Verificación
 
@@ -199,7 +204,14 @@ RosterReportDB = {
   Suministros y Logística de Durotar (`2587`, Neutral 2000/3000). Los otros
   personajes se leyeron antes de instalar la 0.4.0 y aún no traen las claves
   nuevas. La Autoridad Comercial de Azeroth no sale porque es de la Alianza.
-  Pendiente: entrar con cada personaje, el fichero `.lua` y la salida de
-  `/roster debug` (qué función de reputación existe).
+  Pendiente: entrar con cada personaje y la salida de `/roster debug` (qué función
+  de reputación existe).
+- 0.5.0 (2026-12-09, PC de desarrollo): la ventana de exportar da el JSON completo.
+  `luac5.1` en verde. Simulación con API falsa sobre una copia del fichero real: el
+  JSON de la ventana es igual (mismos datos) al que da el conversor del fichero
+  guardado, también tras pasar por un cuerpo HTML (líneas unidas con `<br>`,
+  entidades HTML y una nota delante); 2193 líneas, la más larga de 62 caracteres,
+  ninguna con sangría, 30 KB. Lista de [[normas]] repasada: solo interfaz propia y
+  datos ya guardados. Pendiente: CI y prueba en el juego.
 
 ## Resultado

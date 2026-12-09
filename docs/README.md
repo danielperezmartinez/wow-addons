@@ -210,6 +210,12 @@ toque `addons/`, y antes de proponer un addon nuevo se evalúa contra ellas.
   usuario sin administrador y se actualiza solo:
   [[Tareas/Instalador en Rust con aspecto de Forever]]). Los SavedVariables vuelven a mano y se dejan en `results/` (no se
   versiona: lleva el nombre de la cuenta).
+- **Un addon que guarda datos para usarlos fuera del juego tiene una ventana que
+  muestra exactamente lo mismo que su archivo guardado**, ya seleccionado para
+  copiarlo con Ctrl+C. Es la vía normal para sacar los datos: el usuario copia y
+  pega, sin buscar el archivo en `WTF`. Si el archivo cambia de formato, la
+  ventana cambia con él. El texto va sin sangría y en líneas cortas, para que
+  pegarlo en otro sitio no lo altere.
 - No se instala software del sistema sin aprobación. Para JavaScript, pnpm
   (nunca npm/npx).
 - Detalle, porqués y escollos conocidos (también los de los worktrees para

@@ -5,6 +5,9 @@
 -- addons/RosterReport/RosterReport.lua): item, currency and faction IDs become string keys,
 -- "professions" is always an array, and keys are sorted so that two exports can be compared
 -- line by line.
+-- The addon's /roster export window shows this same JSON (same keys, order and values),
+-- only without indentation, so text copied from the game parses the same. Keep both
+-- encoders in step.
 -- The saved file is only data: it is loaded as text (bytecode is refused) in an empty
 -- environment, so it can't reach any library function.
 
