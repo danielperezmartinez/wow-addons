@@ -1,11 +1,11 @@
 ---
 Nombre: Instalador y actualizador de addons
-Estado: En curso
-Resumen: Aplicación sencilla para el PC de juego (Windows) que instala y actualiza los addons del repo desde la release latest de GitHub, con ruta configurable, botones de actualizar por addon y actualizar todo, y exportación de los registros de errores de los addons. C# WinForms sobre .NET Framework 4.8 en tools/AddonUpdater/, publicada en la release "instalador". Implementada la 0.1.0 en la rama instalador (compila y pasa 77 comprobaciones en Linux); integrada y publicada (releases latest con versions.json e instalador); falta la prueba del usuario en el PC de juego.
+Estado: Hecha
+Resumen: Aplicación sencilla para el PC de juego (Windows) que instala y actualiza los addons del repo desde la release latest de GitHub, con ruta configurable, botones de actualizar por addon y actualizar todo, y exportación de los registros de errores de los addons. C# WinForms sobre .NET Framework 4.8 en tools/AddonUpdater/, publicada en la release "instalador". Implementada la 0.1.0 en la rama instalador (compila y pasa 77 comprobaciones en Linux); integrada, publicada (releases latest con versions.json e instalador) y probada por el usuario en el PC de juego el 2026-12-09.
 Decisiones: 2026-12-09. Idea del usuario; la lleva una sesión propia ("WoW addons: instalador"). 2026-12-09. Regla 6 comprobada; WowUp no cubre actualizar por addon ni exportar errores. El usuario elige app propia, C# WinForms .NET Framework 4.8 y release aparte "instalador", y aprueba el diseño.
 Bloqueada: []
 Fecha de creación: 2026-12-09T00:00:00+01:00
-Última modificación: 2026-12-09T11:00:00+01:00
+Última modificación: 2026-12-09T11:20:00+01:00
 ---
 
 # Instalador y actualizador de addons
@@ -182,6 +182,17 @@ Comprobado el 2026-12-09:
   `1eae9a9` con los tres `.zip` y `versions.json` (`RaidStyleFrames` 0.5.0); la
   release `instalador` trae `AddonUpdater.exe` (51 712 bytes) y GitHub sigue
   marcando `latest` como la última.
-- Pendiente: la prueba del usuario en el PC de juego (sección anterior).
+- 2026-12-09, prueba del usuario en el PC de juego: la app abre, actualiza un
+  addon y lo deja "Al día"; con el juego abierto avisa y no toca nada. Exportó
+  el registro tras `/rsf errors test` y `/reload`: un `.txt` con el error de
+  prueba de RaidStyleFrames 0.5.0 (fechas, combate, mensaje y traza), la cuenta
+  como `<CUENTA>` y el aviso de que no hay `taint.log`. El fichero está en
+  `results/` (no se versiona).
+- La ruta no salió sola: el juego del usuario no está en ninguna de las dos
+  rutas por defecto. Con "Examinar…" se guardó y ya sale sola.
 
 ## Resultado
+
+AddonUpdater 0.1.0 publicado en la release `instalador` y en uso en el PC de
+juego. Mejoras posibles, sin tarea abierta: detectar la ruta del juego desde el
+registro de Battle.net y concordar los plurales del informe ("1 veces").
