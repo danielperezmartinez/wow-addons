@@ -1,8 +1,8 @@
 ---
 Nombre: Nombre, nivel y porcentaje de vida en jugador y objetivo
 Estado: En curso
-Resumen: En RaidStyleFrames, los marcos del jugador y del objetivo llevan el nombre arriba a la izquierda, el nivel (solo el número, sin círculo) arriba a la derecha y el porcentaje de vida de Blizzard en el centro; el texto de la barra de poder se oculta. Mascota y objetivo del objetivo no cambian. Implementado en 0.6.0, pendiente de prueba en el juego.
-Decisiones: 2026-12-09, a petición del usuario. Mascota y objetivo del objetivo se quedan como están (no caben nombre arriba y porcentaje). Sin porcentaje de maná. El porcentaje lo escribe Blizzard (opción "Texto de estado"); el addon no lee la vida. Sustituye a [[Nivel por encima de las barras]].
+Resumen: En RaidStyleFrames, los marcos del jugador y del objetivo llevan el nombre arriba a la izquierda, el nivel (solo el número, sin círculo) arriba a la derecha y el porcentaje de vida de Blizzard en el centro; el texto de la barra de poder se oculta. Mascota y objetivo del objetivo no cambian. Implementado en 0.6.0; 0.6.1 muestra los textos de poder (y los de vida de mascota y objetivo del objetivo) solo con el ratón encima de la barra. Pendiente de prueba en el juego.
+Decisiones: 2026-12-09, a petición del usuario. Mascota y objetivo del objetivo se quedan como están (no caben nombre arriba y porcentaje). Sin porcentaje de maná. El porcentaje lo escribe Blizzard (opción "Texto de estado"); el addon no lee la vida. Sustituye a [[Nivel por encima de las barras]]. Tras la primera prueba (0.6.0, texto de estado "Ambos"): el usuario quiere seguir viendo el maná al pasar el ratón por la barra de poder, y el marco de la mascota mostraba vida y maná en los dos formatos, montados con el nombre.
 Bloqueada: []
 Fecha de creación: 2026-12-09T00:00:00+01:00
 Última modificación: 2026-12-09T00:00:00+01:00
@@ -56,6 +56,24 @@ estado → Porcentaje) y se usa tal cual.
 - En vehículo vuelve todo a su padre, capa, anclajes y alfa originales.
 - `/rsf`: la línea `layout` añade `hp text centred|not found` y `mp texts N`.
 
+## Ajuste tras la primera prueba (0.6.1)
+
+Captura del usuario con 0.6.0 y el texto de estado en "Ambos": jugador y
+objetivo bien (nombre arriba, nivel a la derecha, "100%" y el valor a izquierda y
+derecha en medio de la barra de vida). Dos problemas:
+
+- Al pasar el ratón por la barra de poder ya no se veía el maná, porque sus
+  textos tenían alfa 0 siempre.
+- La mascota mostraba la vida y el maná en los dos formatos, montados con el
+  nombre (el marco es muy bajo).
+
+Cambio: los textos de estado de las "barras con ratón" (la de poder de todos los
+marcos y, en mascota y objetivo del objetivo, también la de vida) tienen alfa 0
+salvo mientras el ratón está sobre esa barra. Ganchos posteriores con
+`HookScript` en `OnEnter`/`OnLeave` de la propia barra; los manejadores de
+Blizzard se ejecutan antes y sin cambios. Solo se cambia el alfa, también en
+combate.
+
 ## Criterios de finalización
 
 - En jugador y objetivo: nombre arriba a la izquierda, número de nivel arriba a
@@ -76,6 +94,9 @@ estado → Porcentaje) y se usa tal cual.
 - CI del commit `7a4c86e` (0.6.0): Verificar, Fugas, Instalador, Publicar y
   Publicar instalador en verde; la release `latest` apunta a ese commit y
   `versions.json` da RaidStyleFrames 0.6.0 (2026-12-09).
-- Pendiente: prueba en el juego del usuario.
+- 0.6.1: `luac5.1` OK y simulación local con el ratón entrando y saliendo de
+  las barras, sin errores (2026-12-09). Lista de comprobación de [[normas]]
+  repasada: solo alfa, sin leer valores.
+- Pendiente: CI de 0.6.1 y prueba en el juego del usuario.
 
 ## Resultado

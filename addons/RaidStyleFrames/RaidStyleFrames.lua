@@ -7,8 +7,9 @@
 --   * Blizzard's threat flash keeps its logic but takes the raid aggro-border shape.
 --   * The unit name sits inside the health bar, in white. Player and target: name at the
 --     top left, level number at the top right (its circle is made transparent), and
---     Blizzard's health status text centred in the bar; the power bar's status text is
---     made transparent. Pet and target of target: name centred vertically, no level.
+--     Blizzard's health status text centred in the bar. Pet and target of target: name
+--     centred vertically, no level, health status text only while the mouse is over the
+--     health bar. Every power bar shows its status text only while the mouse is over it.
 -- Health colours: player = class; pet = green; target / target of target = class for
 -- players, reaction for NPCs, grey if tapped by others. Those unit facts are only used
 -- when they are NOT secret. If they are, the official selection colour is handed to the
@@ -172,7 +173,7 @@ local skins = {
     color = playerColor,
   },
   {
-    key = "pet", unit = "pet", powerHeight = 6,
+    key = "pet", unit = "pet", powerHeight = 6, hideHealthText = true,
     frame = function() return PetFrame end,
     health = function() return first(path(PetFrame, "healthbar"), PetFrameHealthBar) end,
     power = function() return first(path(PetFrame, "manabar"), PetFrameManaBar) end,
@@ -205,7 +206,7 @@ local skins = {
     color = function() return unitColor("target") end,
   },
   {
-    key = "tot", unit = "targettarget", powerHeight = 5, raiseName = true,
+    key = "tot", unit = "targettarget", powerHeight = 5, raiseName = true, hideHealthText = true,
     frame = totFrame,
     health = function() return first(path(totFrame(), "healthbar"), path(totFrame(), "HealthBar")) end,
     power = function() return first(path(totFrame(), "manabar"), path(totFrame(), "ManaBar")) end,
@@ -307,7 +308,7 @@ end
 local applying = false   -- guards against our own calls re-triggering the hooks
 local rt = {}            -- runtime state per skin
 for _, skin in ipairs(skins) do
-  rt[skin] = { state = { health = "-", power = "-", layout = "-", box = "-", name = "-", glow = "-" } }
+  rt[skin] = { hover = {}, state = { health = "-", power = "-", layout = "-", box = "-", name = "-", glow = "-" } }
 end
 
 local function inVehicle(skin)
@@ -389,10 +390,18 @@ local function healthText(health)
   return first(path(health, "TextString"), path(healthContainer(health), "HealthBarText"))
 end
 
--- The power bar's status texts, made transparent on player and target.
-local function powerTexts(skin)
-  local power = skin.power()
-  return compact({ path(power, "TextString"), path(power, "LeftText"), path(power, "RightText") })
+-- A bar's status texts ("Status text" interface option).
+local function statusTexts(bar)
+  return compact({ path(bar, "TextString"), path(bar, "LeftText"), path(bar, "RightText") })
+end
+
+-- Bars whose status texts are only shown while the mouse is over the bar: the power
+-- bar of every frame (too thin for a text) and, on the small pet and target-of-target
+-- frames, the health bar too (no room next to the name).
+local function hoverBars(skin)
+  local bars = { skin.power() }
+  if skin.hideHealthText then bars[#bars + 1] = skin.health() end
+  return compact(bars)
 end
 
 -- The level pieces and the health text sit below the enlarged bars. They are moved onto
@@ -523,26 +532,28 @@ local function applyLayout(skin)
     .. ", " .. (container and "container" or "bar") .. ", " .. #masks .. " masks, flash " .. (flash and "ok" or "-")
     .. ", level " .. levels
     .. (skin.textLayout and (", hp text " .. (r.healthText and "centred" or "not found")
-      .. ", mp texts " .. #powerTexts(skin)) or "")
+      .. ", mp texts " .. #statusTexts(power)) or "")
 end
 
 -- Decorations are made transparent, and again whenever Blizzard restores their alpha
--- (it does for the target portrait). Player and target also lose the level circle and
--- the power bar's status text. Only alpha changes: Blizzard keeps showing, hiding and
--- updating them.
+-- (it does for the target portrait). Player and target also lose the level circle.
+-- The status texts of the hover bars are transparent unless the mouse is over their
+-- bar. Only alpha changes: Blizzard keeps showing, hiding and updating them.
 local function hiddenRegions(skin)
   local list = compact(skin.decorations())
   for _, region in ipairs(levelDecorations(skin)) do list[#list + 1] = region end
-  if skin.textLayout then
-    for _, region in ipairs(powerTexts(skin)) do list[#list + 1] = region end
-  end
   return list
 end
 
 local function applyArt(skin)
-  local alpha = inVehicle(skin) and 1 or 0
+  local vehicle = inVehicle(skin)
+  local hover = rt[skin].hover
   applying = true
-  for _, region in ipairs(hiddenRegions(skin)) do region:SetAlpha(alpha) end
+  for _, region in ipairs(hiddenRegions(skin)) do region:SetAlpha(vehicle and 1 or 0) end
+  for _, bar in ipairs(hoverBars(skin)) do
+    local alpha = (vehicle or hover[bar]) and 1 or 0
+    for _, text in ipairs(statusTexts(bar)) do text:SetAlpha(alpha) end
+  end
   applying = false
 end
 
@@ -713,8 +724,19 @@ local function installHooks()
         end
       end
       hookMethods(healthText(health), { "SetPoint" }, layout)
-      for _, region in ipairs(powerTexts(skin)) do
-        hookMethods(region, { "SetAlpha" }, function() applyArt(skin) end)
+    end
+    -- Hover bars: their texts show while the mouse is over the bar (post-hooks on the
+    -- bar's own OnEnter/OnLeave; Blizzard's handlers run first, unchanged).
+    for _, bar in ipairs(hoverBars(skin)) do
+      for _, text in ipairs(statusTexts(bar)) do
+        hookMethods(text, { "SetAlpha" }, function() applyArt(skin) end)
+      end
+      local id = tostring(bar) .. "hover"
+      if not hooked[id] and bar.HookScript then
+        bar:HookScript("OnEnter", function() r.hover[bar] = true; applyArt(skin) end)
+        bar:HookScript("OnLeave", function() r.hover[bar] = nil; applyArt(skin) end)
+        hooked[id] = true
+        hookCount = hookCount + 2
       end
     end
   end
