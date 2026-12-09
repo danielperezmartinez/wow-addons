@@ -79,6 +79,12 @@ existen también `WOW_PROJECT_MAINLINE = 1` y `WOW_PROJECT_CLASSIC = 2`). Palad�
   existen (comprobado con `/dump`, 2026-12-09). `hooksecurefunc("SendMail", …)`
   no da errores (RosterReport 0.2.0, 2026-12-09). La ranura de munición (`INVSLOT_AMMO`) existe: devuelve el ID
   de la munición equipada aunque no quede ninguna, y `GetInventoryItemCount` da `0`; no se cuenta como equipo.
+- **Monedas y reputaciones fuera de combate** (RosterReport 0.4.0, 2026-12-09, brujo de la Horda, cliente esES):
+  la pestaña de monedas se lee (Favor de mercader, ID `3402`, aparece en la lista con su cantidad) y la de
+  reputación también, con `factionID`, reacción y umbrales: 13 facciones con rango y progreso coherentes
+  (Neutral x/3000, Amistoso x/6000, rango 6 x/12000). Suministros y Logística de Durotar es la facción `2587`.
+  Los textos de rango del cliente esES no son los de la wiki: el rango 6 sale como «Honrado». Sin anotar aún
+  qué función respondió (`C_Reputation.GetFactionDataByIndex` o `GetFactionInfo`): lo dirá `/roster debug`.
 - `C_RestrictedActions` no existe; `C_Secrets.GetSpellAuraSecrecy/GetSpellCooldownSecrecy` sí (sin probar).
 
 ---

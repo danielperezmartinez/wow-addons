@@ -5,7 +5,7 @@ Resumen: Addon RosterReport. Apunta por personaje (nombre completo, clase, nivel
 Decisiones: 2026-12-09. El juego no lo cubre; hay addons publicados (Alts Forever y otros), pero el usuario quiere uno propio, mínimo y con formato bajo nuestro control. Extras aprobados: oro, profesiones con nivel y equipo puesto. Formato validado por la sesión de la wiki (usa el SavedVariables mediante scripts/rosterreport-json.lua; v sube con cada cambio de formato). Publicación por push directo a main con OK por push, sin PR. Antes de publicar, el usuario cambió el nombre provisional (demasiado parecido al de otro addon) por RosterReport, con comandos /roster y /rosterreport. 2026-12-09: a petición de la sesión de la wiki, 0.4.0 añade monedas (sobre todo Favor de mercader, 3402) y todas las reputaciones (formato v3); solo se leen las filas que el juego lista, sin desplegar ni plegar las cabeceras del jugador.
 Bloqueada: []
 Fecha de creación: 2026-12-09T00:00:00+01:00
-Última modificación: 2026-12-09T20:15:00+01:00
+Última modificación: 2026-12-09T20:35:00+01:00
 ---
 
 # Inventario de los personajes
@@ -192,6 +192,14 @@ RosterReportDB = {
   `/roster`, `debug`, `export` (filas `currency` y `reputation`) y el conversor a
   JSON sin errores. Lista de [[normas]] repasada: solo lectura con la API del juego,
   nada en combate, ningún secreto guardado, sin cambiar la interfaz del jugador.
-  Pendiente: CI y prueba en el juego (qué API existe de verdad en Forever).
+  CI de `aaef7bd`: Verificar, Fugas y Publicar en verde; `latest` apunta a ese
+  commit con RosterReport 0.4.0.
+- 2026-12-09, primera prueba con 0.4.0 (texto de `/roster export`, un personaje):
+  Favor de mercader `3402` = 75 y 13 reputaciones con rango y progreso, entre ellas
+  Suministros y Logística de Durotar (`2587`, Neutral 2000/3000). Los otros
+  personajes se leyeron antes de instalar la 0.4.0 y aún no traen las claves
+  nuevas. La Autoridad Comercial de Azeroth no sale porque es de la Alianza.
+  Pendiente: entrar con cada personaje, el fichero `.lua` y la salida de
+  `/roster debug` (qué función de reputación existe).
 
 ## Resultado
