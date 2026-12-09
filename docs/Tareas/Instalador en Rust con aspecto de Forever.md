@@ -155,7 +155,15 @@ actualización de la propia app.
   `installer/build-windows.sh` genera `AddonUpdater.exe` (10,8 MB, subsistema
   GUI, con icono, solo DLL del sistema) y `AddonUpdater-Setup.exe` (5,1 MB) con
   su `app.json`.
-- Pendiente: CI tras el push, release `instalador` con los dos ficheros y la
+- 2026-12-09, push de `95ab748`: Verificar, Fugas y Publicar en verde (la
+  release `latest` apunta a ese commit con sus `.zip` y `versions.json`), pero
+  **Instalador falló**: la compilación de Linux de Slint necesita
+  `libfontconfig-dev` (pkg-config fontconfig), que el runner no trae y este PC
+  sí. Publicar instalador no corrió: la release `instalador` sigue con el
+  `AddonUpdater.exe` de C# 0.1.1. Arreglo: `libfontconfig-dev` en el job y en
+  `installer/Dockerfile`; el job completo (clippy, pruebas y compilación para
+  Windows) pasa en Docker con Ubuntu 24.04.
+- Pendiente: CI del arreglo, release `instalador` con los dos ficheros y la
   prueba del usuario.
 
 ## Resultado
