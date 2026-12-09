@@ -1,0 +1,591 @@
+-- RosterReport: records, for each character of the account, what it keeps in its bags, bank,
+-- mailbox and equipped gear, plus its class, level, gold and professions. The data is
+-- saved in RosterReportDB (account-wide SavedVariables) to be read outside the game
+-- (scripts/rosterreport-json.lua in the repo), or copied from the /roster export window.
+--
+-- Read only: it never moves items, takes mail or acts for the player. It only reads
+-- what the game shows the player, out of combat (scans asked for in combat wait for
+-- PLAYER_REGEN_ENABLED), driven by events (no OnUpdate). Secret values are never stored.
+--
+-- What is read and when:
+--   * bags (backpack, bags 1-4, reagent bag, keyring): at login and when they change;
+--   * bank (character bank tabs): only while the bank is open; when it is closed the
+--     saved copy is kept as it was, since closed bank tabs can read as empty;
+--   * mail (attachments in the inbox): while the mailbox is open;
+--   * equipped gear: at login and when it changes;
+--   * class, level, faction, gold and professions: at login and when they change.
+-- Only totals per item and place are kept (no slots). Item names come from the item
+-- link (or GetInboxItem), so they are in the client's language.
+--
+-- Data format (bump FORMAT on any change; readers check RosterReportDB.v):
+--   RosterReportDB = { v = 1,
+--     chars = { ["First Surname"] = { class, className, level, faction, money,
+--       professions = { { name, rank, max }, ... },
+--       seen = { bags = epoch, bank = epoch, mail = epoch, equip = epoch },
+--       bags = { [itemID] = count }, bank = {...}, mail = {...}, equip = {...} } },
+--     items = { [itemID] = { name, quality, classID, subclassID } } }
+
+local ADDON_NAME = ...
+local FORMAT = 1
+local PLACES = { "bags", "bank", "mail", "equip" }
+local NAME_TRIES = 10       -- seconds to wait for the surname after login
+local FLUSH_DELAY = 0.5     -- seconds to group bursts of events into one scan
+
+local db, char, charKey
+local bankOpen, mailOpen = false, false
+local dirty, flushPending = {}, false
+
+local function p(msg) print("|cff66ccffRosterReport|r " .. tostring(msg)) end
+
+local function isSecret(v)
+  return type(issecretvalue) == "function" and issecretvalue(v) == true
+end
+
+-- A value that can be stored: never a secret.
+local function plain(v)
+  if isSecret(v) then return nil end
+  return v
+end
+
+local function plainNumber(v)
+  v = plain(v)
+  if type(v) == "number" then return v end
+end
+
+local function plainString(v)
+  v = plain(v)
+  if type(v) == "string" and v ~= "" then return v end
+end
+
+------------------------------------------------------------------------------------------
+-- Containers
+------------------------------------------------------------------------------------------
+
+local Container = C_Container
+local BagIndex = Enum and Enum.BagIndex or {}
+
+local function listBags(names, fallback)
+  local list = {}
+  for _, name in ipairs(names) do
+    if BagIndex[name] then list[#list + 1] = BagIndex[name] end
+  end
+  if #list == 0 and fallback then
+    for _, bag in ipairs(fallback) do list[#list + 1] = bag end
+  end
+  return list
+end
+
+local CARRIED = listBags({ "Backpack", "Bag_1", "Bag_2", "Bag_3", "Bag_4", "ReagentBag", "Keyring" },
+  { 0, 1, 2, 3, 4 })
+
+local BANK = {}
+for i = 1, 9 do
+  local bag = BagIndex["CharacterBankTab_" .. i]
+  if bag then BANK[#BANK + 1] = bag end
+end
+if #BANK == 0 then
+  -- Older bank layout: the bank container plus its bag slots.
+  BANK = listBags({ "Bank", "BankBag_1", "BankBag_2", "BankBag_3", "BankBag_4", "BankBag_5",
+    "BankBag_6", "BankBag_7" })
+end
+
+local function numSlots(bag)
+  if not (Container and Container.GetContainerNumSlots) then return 0 end
+  local ok, n = pcall(Container.GetContainerNumSlots, bag)
+  n = ok and plainNumber(n) or nil
+  return n or 0
+end
+
+local function slotItem(bag, slot)
+  local ok, info = pcall(Container.GetContainerItemInfo, bag, slot)
+  if not ok or type(info) ~= "table" then return end
+  local id = plainNumber(info.itemID)
+  if not id then return end
+  return id, plainNumber(info.stackCount) or 1, plainString(info.hyperlink), plainNumber(info.quality)
+end
+
+------------------------------------------------------------------------------------------
+-- Item dictionary
+------------------------------------------------------------------------------------------
+
+local waitingNames = {}     -- itemID -> true while the game loads its name
+
+local function noteItem(id, link, name, quality)
+  local item = db.items[id]
+  if not item then
+    item = {}
+    db.items[id] = item
+  end
+  if not name and link then name = link:match("|h%[(.-)%]|h") or link:match("%[(.-)%]") end
+  if name and name ~= "" then
+    item.name = name
+    waitingNames[id] = nil
+  elseif not item.name and C_Item and C_Item.GetItemNameByID then
+    local known = plainString(C_Item.GetItemNameByID(id))
+    if known then item.name = known else waitingNames[id] = true end
+  end
+  if quality then item.quality = quality end
+  if not item.classID and C_Item and C_Item.GetItemInfoInstant then
+    local ok, _, _, _, _, _, classID, subclassID = pcall(C_Item.GetItemInfoInstant, id)
+    if ok then
+      item.classID = plainNumber(classID)
+      item.subclassID = plainNumber(subclassID)
+    end
+  end
+end
+
+local function nameLoaded(id)
+  if not (waitingNames[id] and db.items[id] and C_Item and C_Item.GetItemNameByID) then return end
+  local name = plainString(C_Item.GetItemNameByID(id))
+  if name then
+    db.items[id].name = name
+    waitingNames[id] = nil
+  end
+end
+
+------------------------------------------------------------------------------------------
+-- Scans (each one only runs out of combat, see flush)
+------------------------------------------------------------------------------------------
+
+-- Reads the given containers into totals. Returns nil when no slot could be read at
+-- all (container not ready), so the saved copy is not replaced by an empty one.
+local function readContainers(bags)
+  if not (Container and Container.GetContainerItemInfo) then return end
+  local totals, slots = {}, 0
+  for _, bag in ipairs(bags) do
+    local n = numSlots(bag)
+    slots = slots + n
+    for slot = 1, n do
+      local id, count, link, quality = slotItem(bag, slot)
+      if id then
+        totals[id] = (totals[id] or 0) + count
+        noteItem(id, link, nil, quality)
+      end
+    end
+  end
+  if slots > 0 then return totals end
+end
+
+local function scanBags()
+  local totals = readContainers(CARRIED)
+  if totals then
+    char.bags = totals
+    char.seen.bags = time()
+  end
+end
+
+local function scanBank()
+  if not bankOpen then return end
+  local totals = readContainers(BANK)
+  if totals then
+    char.bank = totals
+    char.seen.bank = time()
+  end
+end
+
+local function scanMail()
+  if not (mailOpen and GetInboxNumItems and GetInboxHeaderInfo and GetInboxItem) then return end
+  local totals = {}
+  local most = ATTACHMENTS_MAX_RECEIVE or 16
+  local n = plainNumber(GetInboxNumItems()) or 0
+  for i = 1, n do
+    local attached = plainNumber((select(8, GetInboxHeaderInfo(i))))
+    if attached and attached > 0 then
+      for a = 1, most do
+        local name, id, _, count, quality = GetInboxItem(i, a)
+        id = plainNumber(id)
+        if id then
+          totals[id] = (totals[id] or 0) + (plainNumber(count) or 1)
+          noteItem(id, nil, plainString(name), plainNumber(quality))
+        end
+      end
+    end
+  end
+  char.mail = totals
+  char.seen.mail = time()
+end
+
+local function scanEquip()
+  local totals = {}
+  local first, last = INVSLOT_FIRST_EQUIPPED or 1, INVSLOT_LAST_EQUIPPED or 19
+  if INVSLOT_AMMO and INVSLOT_AMMO < first then first = INVSLOT_AMMO end
+  for slot = first, last do
+    local id = plainNumber(GetInventoryItemID("player", slot))
+    if id then
+      local count = 1
+      if slot == INVSLOT_AMMO then count = plainNumber(GetInventoryItemCount("player", slot)) or 1 end
+      totals[id] = (totals[id] or 0) + count
+      noteItem(id, plainString(GetInventoryItemLink("player", slot)), nil,
+        plainNumber(GetInventoryItemQuality("player", slot)))
+    end
+  end
+  char.equip = totals
+  char.seen.equip = time()
+end
+
+-- Professions with their skill. GetProfessions on modern clients; on clients without it,
+-- the skill lines under the "trade skills" and "secondary skills" headers.
+local function readProfessions()
+  local list = {}
+  if GetProfessions and GetProfessionInfo then
+    local indexes = { GetProfessions() }
+    for i = 1, 5 do
+      local index = plainNumber(indexes[i])
+      if index then
+        local name, _, rank, max = GetProfessionInfo(index)
+        name = plainString(name)
+        if name then list[#list + 1] = { name = name, rank = plainNumber(rank), max = plainNumber(max) } end
+      end
+    end
+    return list, "GetProfessions"
+  end
+  if GetNumSkillLines and GetSkillLineInfo then
+    local wanted, inside = { [TRADE_SKILLS or ""] = true, [SECONDARY_SKILLS or ""] = true }, false
+    for i = 1, plainNumber(GetNumSkillLines()) or 0 do
+      local name, isHeader, _, rank, _, _, max = GetSkillLineInfo(i)
+      name = plainString(name)
+      if isHeader then
+        inside = name ~= nil and wanted[name] == true
+      elseif inside and name then
+        list[#list + 1] = { name = name, rank = plainNumber(rank), max = plainNumber(max) }
+      end
+    end
+    return list, "GetSkillLineInfo"
+  end
+  return list, "none"
+end
+
+local function scanInfo()
+  local className, classFile = UnitClass("player")
+  char.class = plainString(classFile) or char.class
+  char.className = plainString(className) or char.className
+  char.level = plainNumber(UnitLevel("player")) or char.level
+  char.faction = plainString((UnitFactionGroup("player"))) or char.faction
+  char.money = plainNumber(GetMoney()) or char.money
+  char.professions = (readProfessions())
+end
+
+local SCANS = { info = scanInfo, bags = scanBags, bank = scanBank, mail = scanMail, equip = scanEquip }
+local ORDER = { "info", "bags", "bank", "mail", "equip" }
+
+local function flush()
+  flushPending = false
+  if not char then return end
+  if InCombatLockdown() then return end   -- PLAYER_REGEN_ENABLED calls flush again
+  for _, kind in ipairs(ORDER) do
+    if dirty[kind] then
+      dirty[kind] = nil
+      SCANS[kind]()
+    end
+  end
+end
+
+local function request(kind)
+  dirty[kind] = true
+  if not flushPending then
+    flushPending = true
+    C_Timer.After(FLUSH_DELAY, flush)
+  end
+end
+
+------------------------------------------------------------------------------------------
+-- Saved data
+------------------------------------------------------------------------------------------
+
+local function initDB()
+  if type(RosterReportDB) ~= "table" then RosterReportDB = {} end
+  db = RosterReportDB
+  if type(db.chars) ~= "table" then db.chars = {} end
+  if type(db.items) ~= "table" then db.items = {} end
+  db.v = FORMAT
+end
+
+-- Drops dictionary entries no character holds any more, to keep the file small.
+local function pruneItems()
+  local used = {}
+  for _, c in pairs(db.chars) do
+    for _, place in ipairs(PLACES) do
+      if type(c[place]) == "table" then
+        for id in pairs(c[place]) do used[id] = true end
+      end
+    end
+  end
+  for id in pairs(db.items) do
+    if not used[id] then db.items[id] = nil end
+  end
+end
+
+-- The character's full name. Forever gives the surname as UnitName's second value, but
+-- right after login it may give only the first name: returns nil, first until then.
+local function fullName()
+  local first, surname = UnitName("player")
+  first, surname = plainString(first), plainString(surname)
+  if not first or first == UNKNOWNOBJECT then return end
+  if surname then return first .. " " .. surname, first end
+  return nil, first
+end
+
+local frame = CreateFrame("Frame")
+
+local function start(key, firstOnly)
+  charKey = key
+  local c = db.chars[key]
+  if type(c) ~= "table" then c = {} end
+  if type(c.seen) ~= "table" then c.seen = {} end
+  for _, place in ipairs(PLACES) do
+    if type(c[place]) ~= "table" then c[place] = {} end
+  end
+  db.chars[key] = c
+  char = c
+  -- A copy of this character saved under its first name only (surname not ready in an
+  -- earlier session): same first name and class.
+  local old = firstOnly and db.chars[firstOnly]
+  if firstOnly ~= key and type(old) == "table" and old.class == plainString(select(2, UnitClass("player"))) then
+    db.chars[firstOnly] = nil
+  end
+
+  for _, event in ipairs({ "BAG_UPDATE", "BAG_UPDATE_DELAYED", "BAG_CONTAINER_UPDATE",
+    "PLAYERBANKSLOTS_CHANGED", "BANKFRAME_OPENED", "BANKFRAME_CLOSED", "BANK_TABS_CHANGED",
+    "PLAYER_INTERACTION_MANAGER_FRAME_SHOW", "PLAYER_INTERACTION_MANAGER_FRAME_HIDE",
+    "MAIL_SHOW", "MAIL_INBOX_UPDATE", "MAIL_CLOSED", "PLAYER_EQUIPMENT_CHANGED",
+    "PLAYER_LEVEL_UP", "PLAYER_MONEY", "SKILL_LINES_CHANGED", "PLAYER_REGEN_ENABLED",
+    "GET_ITEM_INFO_RECEIVED", "PLAYER_LOGOUT" }) do
+    pcall(frame.RegisterEvent, frame, event)
+  end
+  request("info")
+  request("bags")
+  request("equip")
+end
+
+local nameTries = 0
+local function waitForName()
+  local key, first = fullName()
+  nameTries = nameTries + 1
+  if key then
+    start(key, first)
+  elseif nameTries >= NAME_TRIES and first then
+    start(first)                 -- no surname after waiting: keep the first name
+  else
+    C_Timer.After(1, waitForName)
+  end
+end
+
+------------------------------------------------------------------------------------------
+-- Events
+------------------------------------------------------------------------------------------
+
+local BANKER = Enum and Enum.PlayerInteractionType and Enum.PlayerInteractionType.Banker
+local bankSet = {}
+for _, bag in ipairs(BANK) do bankSet[bag] = true end
+
+local function openBank()
+  bankOpen = true
+  request("bank")
+end
+
+frame:SetScript("OnEvent", function(_, event, arg1)
+  if event == "ADDON_LOADED" then
+    if arg1 ~= ADDON_NAME then return end
+    frame:UnregisterEvent("ADDON_LOADED")
+    initDB()
+    if IsLoggedIn() then waitForName() else frame:RegisterEvent("PLAYER_LOGIN") end
+  elseif event == "PLAYER_LOGIN" then
+    frame:UnregisterEvent("PLAYER_LOGIN")
+    waitForName()
+  elseif event == "BAG_UPDATE" then
+    if bankOpen and bankSet[arg1] then request("bank") else request("bags") end
+  elseif event == "BAG_UPDATE_DELAYED" or event == "BAG_CONTAINER_UPDATE" then
+    request("bags")
+    if bankOpen then request("bank") end
+  elseif event == "PLAYERBANKSLOTS_CHANGED" or event == "BANK_TABS_CHANGED" then
+    if bankOpen then request("bank") end
+  elseif event == "BANKFRAME_OPENED" then
+    openBank()
+  elseif event == "BANKFRAME_CLOSED" then
+    bankOpen = false
+  elseif event == "PLAYER_INTERACTION_MANAGER_FRAME_SHOW" then
+    if BANKER and arg1 == BANKER then openBank() end
+  elseif event == "PLAYER_INTERACTION_MANAGER_FRAME_HIDE" then
+    if BANKER and arg1 == BANKER then bankOpen = false end
+  elseif event == "MAIL_SHOW" then
+    mailOpen = true
+    request("mail")
+  elseif event == "MAIL_INBOX_UPDATE" then
+    if mailOpen then request("mail") end
+  elseif event == "MAIL_CLOSED" then
+    mailOpen = false
+  elseif event == "PLAYER_EQUIPMENT_CHANGED" then
+    request("equip")
+  elseif event == "PLAYER_LEVEL_UP" or event == "PLAYER_MONEY" or event == "SKILL_LINES_CHANGED" then
+    request("info")
+  elseif event == "PLAYER_REGEN_ENABLED" then
+    if next(dirty) then flush() end
+  elseif event == "GET_ITEM_INFO_RECEIVED" then
+    local id = plainNumber(arg1)
+    if id then nameLoaded(id) end
+  elseif event == "PLAYER_LOGOUT" then
+    pruneItems()
+  end
+end)
+frame:RegisterEvent("ADDON_LOADED")
+
+------------------------------------------------------------------------------------------
+-- Export window: the data as tab-separated text, selected, ready for Ctrl+C.
+------------------------------------------------------------------------------------------
+
+local function sortedKeys(t, less)
+  local keys = {}
+  for k in pairs(t) do keys[#keys + 1] = k end
+  table.sort(keys, less)
+  return keys
+end
+
+local function exportText()
+  local lines = { "personaje\tclase\tnivel\tsitio\titemID\tobjeto\tcalidad\tcantidad\tvisto" }
+  local function itemLess(a, b)
+    local na, nb = db.items[a] and db.items[a].name or "", db.items[b] and db.items[b].name or ""
+    if na ~= nb then return na < nb end
+    return a < b
+  end
+  for _, key in ipairs(sortedKeys(db.chars)) do
+    local c = db.chars[key]
+    for _, place in ipairs(PLACES) do
+      local items = c[place]
+      local seen = c.seen and c.seen[place]
+      if type(items) == "table" and seen then
+        local when = date("%Y-%m-%d %H:%M", seen)
+        for _, id in ipairs(sortedKeys(items, itemLess)) do
+          local item = db.items[id] or {}
+          lines[#lines + 1] = table.concat({ key, c.class or "", tostring(c.level or ""), place,
+            tostring(id), item.name or "", tostring(item.quality or ""), tostring(items[id]), when }, "\t")
+        end
+      end
+    end
+  end
+  return table.concat(lines, "\n"), #lines - 1
+end
+
+local exportFrame
+local function showExport()
+  if not exportFrame then
+    local f = CreateFrame("Frame", "RosterReportExportFrame", UIParent)
+    f:SetSize(640, 420)
+    f:SetPoint("CENTER")
+    f:SetFrameStrata("DIALOG")
+    f:SetMovable(true)
+    f:EnableMouse(true)
+    f:RegisterForDrag("LeftButton")
+    f:SetScript("OnDragStart", f.StartMoving)
+    f:SetScript("OnDragStop", f.StopMovingOrSizing)
+    f:SetClampedToScreen(true)
+    local bg = f:CreateTexture(nil, "BACKGROUND")
+    bg:SetAllPoints()
+    bg:SetColorTexture(0.05, 0.05, 0.05, 0.92)
+    f.title = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    f.title:SetPoint("TOPLEFT", 12, -10)
+    local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
+    close:SetPoint("TOPRIGHT", 0, 0)
+    local scroll = CreateFrame("ScrollFrame", nil, f, "UIPanelScrollFrameTemplate")
+    scroll:SetPoint("TOPLEFT", 12, -32)
+    scroll:SetPoint("BOTTOMRIGHT", -32, 12)
+    local edit = CreateFrame("EditBox", nil, scroll)
+    edit:SetMultiLine(true)
+    edit:SetMaxLetters(0)
+    edit:SetAutoFocus(false)
+    edit:SetFontObject(ChatFontNormal)
+    edit:SetWidth(580)
+    edit:SetScript("OnEscapePressed", function() f:Hide() end)
+    scroll:SetScrollChild(edit)
+    f.edit = edit
+    tinsert(UISpecialFrames, "RosterReportExportFrame")
+    exportFrame = f
+  end
+  local text, rows = exportText()
+  exportFrame.title:SetText(("RosterReport: %d rows. Ctrl+C to copy, Esc to close."):format(rows))
+  exportFrame:Show()
+  exportFrame.edit:SetText(text)
+  exportFrame.edit:SetFocus()
+  exportFrame.edit:HighlightText()
+end
+
+------------------------------------------------------------------------------------------
+-- Slash command
+------------------------------------------------------------------------------------------
+
+local function countItems(t)
+  local n = 0
+  if type(t) == "table" then for _ in pairs(t) do n = n + 1 end end
+  return n
+end
+
+local function printStatus()
+  if not next(db.chars) then
+    p("no characters recorded yet.")
+    return
+  end
+  for _, key in ipairs(sortedKeys(db.chars)) do
+    local c = db.chars[key]
+    local parts = {}
+    for _, place in ipairs(PLACES) do
+      local seen = c.seen and c.seen[place]
+      parts[#parts + 1] = seen and ("%s %d (%s)"):format(place, countItems(c[place]), date("%d/%m %H:%M", seen))
+        or (place .. " never")
+    end
+    p(("%s%s, %s %s: %s"):format(key, key == charKey and " (you)" or "", tostring(c.level or "?"),
+      c.className or c.class or "?", table.concat(parts, ", ")))
+  end
+end
+
+local function printDebug()
+  p(("client %s, interface %s, in combat: %s"):format(tostring((GetBuildInfo())),
+    tostring(select(4, GetBuildInfo())), tostring(InCombatLockdown())))
+  local first, second = UnitName("player")
+  p(("UnitName: %s | %s -> key %s"):format(tostring(first), tostring(second), tostring(charKey)))
+  p("C_Container: " .. tostring(Container ~= nil) .. ", Enum.BagIndex: " .. tostring(next(BagIndex) ~= nil))
+  local bags = {}
+  for _, bag in ipairs(CARRIED) do bags[#bags + 1] = ("%s=%d"):format(tostring(bag), numSlots(bag)) end
+  p("carried bags (index=slots): " .. table.concat(bags, " "))
+  local bank = {}
+  for _, bag in ipairs(BANK) do bank[#bank + 1] = ("%s=%d"):format(tostring(bag), numSlots(bag)) end
+  p(("bank tabs (open: %s): %s"):format(tostring(bankOpen), table.concat(bank, " ")))
+  if GetInboxNumItems then
+    local shown, total = GetInboxNumItems()
+    p(("mail (open: %s): %s shown, %s total"):format(tostring(mailOpen), tostring(shown), tostring(total)))
+  end
+  local profs, via = readProfessions()
+  local names = {}
+  for _, prof in ipairs(profs) do
+    names[#names + 1] = ("%s %s/%s"):format(prof.name, tostring(prof.rank), tostring(prof.max))
+  end
+  p(("professions via %s: %s"):format(via, #names > 0 and table.concat(names, ", ") or "none"))
+  p(("items known: %d, names still loading: %d"):format(countItems(db.items), countItems(waitingNames)))
+end
+
+SLASH_ROSTERREPORT1 = "/roster"
+SLASH_ROSTERREPORT2 = "/rosterreport"
+SlashCmdList.ROSTERREPORT = function(msg)
+  msg = (msg or ""):match("^%s*(.-)%s*$")
+  local cmd, rest = msg:match("^(%S*)%s*(.-)$")
+  cmd = cmd:lower()
+  if not db then
+    p("not loaded yet.")
+  elseif cmd == "" or cmd == "status" then
+    printStatus()
+  elseif cmd == "export" then
+    showExport()
+  elseif cmd == "debug" then
+    printDebug()
+  elseif cmd == "forget" and rest ~= "" then
+    if rest == charKey then
+      p("can't forget the character you are playing.")
+    elseif db.chars[rest] then
+      db.chars[rest] = nil
+      pruneItems()
+      p("forgot " .. rest .. ".")
+    else
+      p("no character named " .. rest .. " (use the full name, as /roster shows it).")
+    end
+  else
+    p("/roster: status | export: copy window | forget <Name Surname> | debug")
+  end
+end

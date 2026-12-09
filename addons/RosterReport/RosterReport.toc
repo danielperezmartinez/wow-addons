@@ -1,0 +1,8 @@
+## Interface: 16001, 120105, 120107
+## Title: RosterReport
+## Notes: Records what each of your characters keeps in bags, bank, mail and gear, for use outside the game. Read only. /roster
+## Author: wow-addons
+## Version: 0.1.0
+## SavedVariables: RosterReportDB
+
+RosterReport.lua

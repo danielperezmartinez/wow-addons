@@ -1,0 +1,114 @@
+---
+Nombre: Inventario de los personajes
+Estado: En curso
+Resumen: Addon RosterReport. Apunta por personaje (nombre completo, clase, nivel, oro, profesiones) lo que lleva en bolsas, banco, correo y equipo, con ID, nombre esES y cantidad, para que la wiki personal del usuario ayude a repartir materiales entre personajes. SavedVariables más ventana de exportar (TSV) y un conversor a JSON en scripts/. Pendiente de la prueba en el juego.
+Decisiones: 2026-12-09. El juego no lo cubre; hay addons publicados (Alts Forever y otros), pero el usuario quiere uno propio, mínimo y con formato bajo nuestro control. Extras aprobados: oro, profesiones con nivel y equipo puesto. Formato validado por la sesión de la wiki (usa el SavedVariables mediante scripts/rosterreport-json.lua; v sube con cada cambio de formato). Publicación por push directo a main con OK por push, sin PR. Antes de publicar, el usuario cambió el nombre provisional (demasiado parecido al de otro addon) por RosterReport, con comandos /roster y /rosterreport.
+Bloqueada: []
+Fecha de creación: 2026-12-09T00:00:00+01:00
+Última modificación: 2026-12-09T00:00:00+01:00
+---
+
+# Inventario de los personajes
+
+## Objetivo
+
+El usuario reparte materiales entre sus personajes (cada uno con sus profesiones)
+y quiere que su wiki personal sepa qué tiene cada uno en bolsas, banco y correo
+para ayudarle a organizarlos. El addon solo **apunta** lo que ve; no mueve
+objetos ni envía correo.
+
+## ¿Lo cubre el juego?
+
+**No de forma nativa; sí con addons publicados.**
+
+- Búsqueda en internet (2026-12-09): Forever no tiene banco de banda ni búsqueda
+  de objetos entre personajes; para pasar objetos entre personajes solo está el
+  correo (Icy Veins: el banco de cuenta "podría llegar", sin confirmar).
+- Addons publicados para Forever que lo hacen: Alts Forever (código abierto,
+  1.16.1 del 2026-12-06; exporta una lista de objetos y puede guardar nombres en
+  su SavedVariables), AltBank, Amber Bank, ForeverInventory, Bindle.
+- Se hace uno propio a petición del usuario. Alts Forever sirve de **referencia
+  técnica** (no de dependencia): usa `C_Container` con `Enum.BagIndex`
+  (`Backpack`, `Bag_1..4`, `ReagentBag`, `Keyring`, `CharacterBankTab_1..9`, donde
+  la pestaña 1 es el banco y las demás sus bolsas), lee el banco solo abierto
+  (`BANKFRAME_OPENED` o el gestor de interacción con `Banker`), el buzón con
+  `GetInboxItem` y el nombre completo con los dos valores de `UnitName`.
+  Su registro de cambios cuenta que en la beta de Forever los SavedVariables no se
+  cargaban; Blizzard lo arregló en la build 70009.
+
+## Diseño (aprobado el 2026-12-09)
+
+Addon `addons/RosterReport/`, SavedVariables de cuenta `RosterReportDB`:
+
+```lua
+RosterReportDB = {
+  v = 1,
+  chars = {
+    ["Nombre Apellido"] = {
+      class = "PALADIN", className = "<nombre de clase esES>", level = 24,
+      faction = "Horde", money = 123456,
+      professions = { { name = "<profesión>", rank = 75, max = 150 } },
+      seen = { bags = <epoch>, bank = <epoch>, mail = <epoch>, equip = <epoch> },
+      bags = { [itemID] = cantidad }, bank = {...}, mail = {...}, equip = {...},
+    },
+  },
+  items = { [itemID] = { name = "<nombre esES>", quality = 1, classID = 7, subclassID = 5 } },
+}
+```
+
+- Totales por objeto y sitio, sin ranuras. Nombre sacado del enlace del objeto o
+  de `GetInboxItem`; `classID/subclassID` de `C_Item.GetItemInfoInstant`.
+- Bolsas: al entrar y cuando cambian. Banco: solo con el banco abierto (cerrado no
+  se toca lo guardado). Correo: con el buzón abierto. Equipo: al entrar y al
+  cambiarlo. Ficha: al entrar, al subir de nivel, al cambiar el oro y las
+  habilidades.
+- En combate no se lee nada; se deja para `PLAYER_REGEN_ENABLED`. Ningún valor
+  secreto se guarda.
+- Llegada a este PC: el SavedVariables vuelve a mano a `results/`, y
+  `scripts/rosterreport-json.lua` lo pasa a JSON para la wiki. Alternativa: ventana
+  `/roster export` con texto TSV para copiar y pegar.
+- Comandos: `/roster` (estado), `/roster export`, `/roster forget <Nombre
+  Apellido>`, `/roster debug` (sonda: bolsas, pestañas, cartas, profesiones).
+
+## Criterios de finalización
+
+- Bolsas, banco, correo, equipo, oro y profesiones de al menos dos personajes
+  aparecen en `results/RosterReport.lua` tras la prueba del usuario, con nombres en
+  español.
+- `scripts/rosterreport-json.lua` lo convierte y la wiki confirma que lo consume.
+- Comprobaciones del repo en verde y lista de [[normas]] repasada.
+
+## Guía de prueba en el juego
+
+1. Descarga `RosterReport.zip` de la release `latest` y descomprímelo en
+   `World of Warcraft\_forever_\Interface\AddOns` (debe quedar
+   `…\AddOns\RosterReport\RosterReport.toc`).
+2. Entra con un personaje y escribe `/roster debug`. Apunta lo que salga
+   (bolsas encontradas, ranuras, profesiones).
+3. Escribe `/roster`: debe salir tu personaje con nombre y apellido, clase,
+   nivel y la fecha de las bolsas.
+4. Ve al banco, ábrelo, ciérralo y escribe `/roster`: ahora debe salir también
+   la fecha del banco.
+5. Abre el buzón (mejor con alguna carta con objetos) y escribe `/roster`: sale
+   la fecha del correo.
+6. Escribe `/roster export`: se abre una ventana con texto ya seleccionado.
+   Pulsa Ctrl+C, pégalo en un Bloc de notas y mira si los nombres salen en
+   español. Cierra la ventana con la X o Esc.
+7. Cambia a otro personaje y repite los pasos 2 a 5.
+8. Sal al menú de personajes (o `/reload`) y copia
+   `World of Warcraft\_forever_\WTF\Account\<CUENTA>\SavedVariables\RosterReport.lua`
+   al PC de desarrollo. Cuéntame en una frase qué viste y si salió algún error.
+
+## Verificación
+
+- 2026-12-09, PC de desarrollo: `luac5.1 -p addons/*/*.lua scripts/*.lua` en verde.
+  Simulación fuera del juego con una API de WoW falsa y datos inventados (fuera del
+  repo): nombre que tarda en traer el apellido, bolsas, banco (cerrado no borra lo
+  guardado), correo, equipo, profesiones, `/roster`, `debug` y `export`; el
+  fichero resultante pasa por `scripts/rosterreport-json.lua` sin errores.
+- Lista de [[normas]] repasada: solo API del juego y lectura; ningún secreto se
+  guarda (`issecretvalue` antes de cada valor); nada en combate; sin `OnUpdate` ni
+  mensajes de addon; no se guarda el remitente del correo.
+- Pendiente: CI del commit, release `latest` con `RosterReport.zip` y prueba en el juego.
+
+## Resultado

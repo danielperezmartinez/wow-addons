@@ -275,7 +275,8 @@ jugador.
 
 ```
 addons/<Addon>/      un addon por carpeta (.toc + .lua), se empaqueta tal cual
-scripts/             enlaces (link.*) y copia de SavedVariables (pull-sv.*)
+scripts/             enlaces (link.*), copia de SavedVariables (pull-sv.*) y
+                     conversores de SavedVariables (rosterreport-json.lua)
 .githooks/           hooks de gitleaks (ver Seguridad)
 .github/workflows/   ci.yml: Verificar, Fugas, Publicar
 docs/                esta bóveda

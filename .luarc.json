@@ -11,9 +11,13 @@
   "workspace.ignoreDir": [".claude", "results"],
   "diagnostics.globals": [
     "ProbeAurasDB",
+    "RosterReportDB",
+    "RosterReportExportFrame",
     "SLASH_PROBEAURAS1",
     "SLASH_RAIDSTYLEFRAMES1",
-    "SLASH_RAIDSTYLEFRAMES2"
+    "SLASH_RAIDSTYLEFRAMES2",
+    "SLASH_ROSTERREPORT1",
+    "SLASH_ROSTERREPORT2"
   ],
   "diagnostics.disable": ["lowercase-global"]
 }
