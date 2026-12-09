@@ -176,7 +176,11 @@ lo que se haga con MCP, CLI o panel.
   instalador]] (`tools/addon-updater`; en local, `cargo clippy --all-targets` y
   `cargo test`) y lo compila para Windows con su instalación NSIS
   (`installer/build-windows.sh`), y **Publicar instalador** sube
-  `AddonUpdater-Setup.exe` y `app.json` a la release `instalador`.
+  `AddonUpdater-Setup.exe` y `app.json` a la release `instalador`. Los dos solo
+  corren si cambia el instalador (`tools/addon-updater` o `ci.yml` desde el push
+  anterior o la base del PR; en `main`, también `tools/addon-updater` desde la
+  última publicación del instalador) o si se lanza a mano: un push que solo toca
+  addons no compila el instalador.
 - **Una tarea que toque un addon no pasa a `Hecha`** hasta que esas
   comprobaciones estén en verde y la lista de comprobación de [[normas]] esté
   repasada, y su sección "Verificación" lo deja escrito (qué se ejecutó y dónde).

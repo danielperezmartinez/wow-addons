@@ -2,7 +2,11 @@
 # - Verificar: sintaxis Lua 5.1 de todos los addons.
 # - Fugas: gitleaks sobre todo el historial, los mensajes y el nombre de rama.
 # - Instalador: pasa clippy y las pruebas de tools/addon-updater (Rust) y compila
-#   para Windows AddonUpdater.exe y su instalación NSIS.
+#   para Windows AddonUpdater.exe y su instalación NSIS. Solo corre si lo decide
+#   "¿Cambia el instalador?": cambios en tools/addon-updater o en este fichero desde
+#   el push anterior (o desde la base del PR), en main también tools/addon-updater
+#   desde la última publicación del instalador, y siempre al lanzarlo a mano. Si no
+#   corre, tampoco corre "Publicar instalador".
 # - Publicar: empaqueta cada addon de addons/ en <Addon>.zip y los publica, junto
 #   con versions.json (el "## Version" de cada .toc), en la release "latest", solo
 #   si Verificar y Fugas pasan y addons/ cambió desde la última publicación (o si
@@ -51,8 +55,56 @@ jobs:
           luac5.1 -p "${files[@]}"
           echo "OK: ${#files[@]} ficheros"
 
+  cambios-instalador:
+    name: ¿Cambia el instalador?
+    runs-on: ubuntu-latest
+    outputs:
+      cambia: ${{ steps.decidir.outputs.cambia }}
+    env:
+      # Commits only (no free text): the previous push and the PR's base.
+      ANTES: ${{ github.event.before }}
+      BASE_PR: ${{ github.event.pull_request.base.sha }}
+    steps:
+      - name: Clonar con todo el historial
+        run: |
+          git clone -q "https://github.com/${GITHUB_REPOSITORY}.git" src
+          git -C src fetch -q origin "${GITHUB_SHA}"
+          git -C src checkout -q FETCH_HEAD
+      - name: Decidir
+        id: decidir
+        run: |
+          cd src
+          # True when the paths changed between $1 and HEAD, or when that can't be
+          # told (unknown commit): in doubt, the installer job runs.
+          changed() { ! git diff --quiet "$1" HEAD -- "${@:2}" 2>/dev/null; }
+          decide() {
+            case "${GITHUB_EVENT_NAME}" in
+              pull_request)
+                changed "${BASE_PR}" tools/addon-updater .github/workflows/ci.yml
+                return ;;
+              push)
+                # New branch: nothing to compare with.
+                if [ -z "${ANTES}" ] || [ "${ANTES}" = 0000000000000000000000000000000000000000 ]; then return 0; fi
+                changed "${ANTES}" tools/addon-updater .github/workflows/ci.yml && return 0
+                # On main, also against the commit the "instalador" release was last
+                # published from, so that a publish that failed is retried on the next push.
+                if [ "${GITHUB_REF}" = refs/heads/main ]; then
+                  base="$(git rev-list -n 1 refs/tags/instalador 2>/dev/null || true)"
+                  [ -n "$base" ] || return 0
+                  changed "$base" tools/addon-updater && return 0
+                fi
+                return 1 ;;
+            esac
+            return 0      # run by hand (workflow_dispatch): always
+          }
+          if decide; then cambia=true; else cambia=false; fi
+          echo "cambia=${cambia}" >> "$GITHUB_OUTPUT"
+          echo "¿Corre el job Instalador? ${cambia}"
+
   instalador:
     name: Instalador
+    needs: cambios-instalador
+    if: needs.cambios-instalador.outputs.cambia == 'true'
     runs-on: ubuntu-latest
     env:
       CARGO_TERM_COLOR: never
