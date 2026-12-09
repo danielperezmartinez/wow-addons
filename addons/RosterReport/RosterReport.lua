@@ -271,14 +271,12 @@ end
 
 local function scanEquip()
   local totals = {}
-  local first, last = INVSLOT_FIRST_EQUIPPED or 1, INVSLOT_LAST_EQUIPPED or 19
-  if INVSLOT_AMMO and INVSLOT_AMMO < first then first = INVSLOT_AMMO end
-  for slot = first, last do
+  -- Slots 1-19 only. The ammo slot (0 on clients that have it) is left out: it just points
+  -- at ammo kept in the bags, already counted there, and reads 0 when none is left.
+  for slot = INVSLOT_FIRST_EQUIPPED or 1, INVSLOT_LAST_EQUIPPED or 19 do
     local id = itemID(GetInventoryItemID("player", slot))
-    if id then
-      local count = 1
-      if slot == INVSLOT_AMMO then count = plainNumber(GetInventoryItemCount("player", slot)) or 1 end
-      totals[id] = (totals[id] or 0) + count
+    if id and slot ~= INVSLOT_AMMO then
+      totals[id] = (totals[id] or 0) + 1
       noteItem(id, plainString(GetInventoryItemLink("player", slot)), nil,
         plainNumber(GetInventoryItemQuality("player", slot)))
     end
@@ -362,10 +360,16 @@ local function initDB()
   if type(db.chars) ~= "table" then db.chars = {} end
   if type(db.items) ~= "table" then db.items = {} end
   db.v = FORMAT
-  -- 0.1.0 could store item ID 0 (an empty equipment slot): drop it.
+  -- Earlier versions could store item ID 0 (an empty equipment slot, 0.1.0) or a count
+  -- of 0 (the ammo slot, up to 0.2.0): drop both.
   for _, c in pairs(db.chars) do
     for _, place in ipairs(PLACES) do
-      if type(c) == "table" and type(c[place]) == "table" then c[place][0] = nil end
+      local items = type(c) == "table" and c[place]
+      if type(items) == "table" then
+        for id, count in pairs(items) do
+          if type(id) ~= "number" or id <= 0 or type(count) ~= "number" or count <= 0 then items[id] = nil end
+        end
+      end
     end
   end
   db.items[0] = nil

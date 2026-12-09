@@ -76,7 +76,8 @@ existen también `WOW_PROJECT_MAINLINE = 1` y `WOW_PROJECT_CLASSIC = 2`). Palad�
   escribir ningún comando. Sin probar aún: adjuntos del correo (buzón leído, pero vacío o sin objetos).
   El banco se lee con `C_Container` mientras está abierto (dos personajes). La entrada del menú de addons del
   minimapa (`## AddonCompartmentFunc` en el `.toc`) existe en Forever y funciona. `hooksecurefunc("SendMail", …)`
-  no da errores (RosterReport 0.2.0, 2026-12-09).
+  no da errores (RosterReport 0.2.0, 2026-12-09). La ranura de munición (`INVSLOT_AMMO`) existe: devuelve el ID
+  de la munición equipada aunque no quede ninguna, y `GetInventoryItemCount` da `0`; no se cuenta como equipo.
 - `C_RestrictedActions` no existe; `C_Secrets.GetSpellAuraSecrecy/GetSpellCooldownSecrecy` sí (sin probar).
 
 ---

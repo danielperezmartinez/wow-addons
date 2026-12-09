@@ -5,7 +5,7 @@ Resumen: Addon RosterReport. Apunta por personaje (nombre completo, clase, nivel
 Decisiones: 2026-12-09. El juego no lo cubre; hay addons publicados (Alts Forever y otros), pero el usuario quiere uno propio, mínimo y con formato bajo nuestro control. Extras aprobados: oro, profesiones con nivel y equipo puesto. Formato validado por la sesión de la wiki (usa el SavedVariables mediante scripts/rosterreport-json.lua; v sube con cada cambio de formato). Publicación por push directo a main con OK por push, sin PR. Antes de publicar, el usuario cambió el nombre provisional (demasiado parecido al de otro addon) por RosterReport, con comandos /roster y /rosterreport.
 Bloqueada: []
 Fecha de creación: 2026-12-09T00:00:00+01:00
-Última modificación: 2026-12-09T09:45:00+01:00
+Última modificación: 2026-12-09T10:00:00+01:00
 ---
 
 # Inventario de los personajes
@@ -146,7 +146,18 @@ RosterReportDB = {
   lee. Un correo a un personaje propio en el que aún no se había entrado con el
   addon se ignoró, como está previsto (solo se reconocen personajes ya
   registrados). Ningún error en el juego.
-- Pendiente: un correo con objetos a un personaje propio ya registrado (debe salir
-  "noted N item(s)" en el chat) y un buzón con adjuntos.
+- 2026-12-09, prueba completa con 0.2.0 y los seis personajes (niveles 1 a 33):
+  todos registrados con ficha, profesiones, bolsas y equipo; banco y buzón donde se
+  abrieron. El correo entre personajes propios funciona: los objetos enviados
+  aparecen en el correo del destinatario con su `seen.mailSent`. El export copiado
+  del juego coincide fila a fila (personaje, sitio, objeto, cantidad y fecha) con
+  el SavedVariables: los dos salen de los mismos datos. Los nombres con letras
+  especiales se guardan tal cual.
+- Fallo encontrado: la ranura de munición del cazador se guardaba como equipo con
+  cantidad `0`. Corregido en 0.2.1: esa ranura no se cuenta (la munición está en
+  las bolsas) y al cargar se limpian las cantidades `<= 0`. Probado con una
+  simulación sobre los datos reales.
+- Pendiente: un buzón con adjuntos de otros jugadores o de la subasta (los leídos
+  hasta ahora estaban vacíos), y la 0.2.1 en el juego.
 
 ## Resultado
