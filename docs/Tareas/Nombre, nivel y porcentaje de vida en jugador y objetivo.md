@@ -73,6 +73,9 @@ estado → Porcentaje) y se usa tal cual.
 - Lista de comprobación de [[normas]]: repasada (2026-12-09). Solo cambia
   anclajes, padres y alfas de piezas visuales; no lee valores de vida ni
   secretos.
-- Pendiente: CI y prueba en el juego del usuario.
+- CI del commit `7a4c86e` (0.6.0): Verificar, Fugas, Instalador, Publicar y
+  Publicar instalador en verde; la release `latest` apunta a ese commit y
+  `versions.json` da RaidStyleFrames 0.6.0 (2026-12-09).
+- Pendiente: prueba en el juego del usuario.
 
 ## Resultado
