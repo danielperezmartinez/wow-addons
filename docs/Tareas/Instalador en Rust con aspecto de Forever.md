@@ -167,6 +167,11 @@ actualización de la propia app.
   instalar paquetes: el índice de apt del runner estaba desfasado y daba 404
   en `uuid-dev` (dependencia de `libfontconfig-dev`). Arreglo: `apt-get update`
   antes de instalar, en Instalador y en Publicar instalador.
+- 2026-12-09, push de `bfba995`: todo en verde, pero Publicar instalador no
+  publicó: comparaba con el push anterior, que no tocaba `tools/addon-updater`,
+  y el que sí lo tocaba había fallado. Se lanzó el CI a mano. Arreglo: los dos
+  jobs de publicación comparan con el commit de su release (`latest` o
+  `instalador`), así que una publicación fallida se repite en el siguiente push.
 - Pendiente: CI del arreglo, release `instalador` con los dos ficheros y la
   prueba del usuario.
 

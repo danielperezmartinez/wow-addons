@@ -5,11 +5,13 @@
 #   para Windows AddonUpdater.exe y su instalación NSIS.
 # - Publicar: empaqueta cada addon de addons/ en <Addon>.zip y los publica, junto
 #   con versions.json (el "## Version" de cada .toc), en la release "latest", solo
-#   si Verificar y Fugas pasan y el push a main toca addons/ (o si se lanza a mano).
+#   si Verificar y Fugas pasan y addons/ cambió desde la última publicación (o si
+#   se lanza a mano).
 #   Descarga sin herramientas: https://github.com/<owner>/<repo>/releases/latest
 # - Publicar instalador: publica AddonUpdater-Setup.exe y app.json (versión y
 #   SHA-256, lo que lee la app para actualizarse sola) en la release "instalador"
-#   si el push a main toca tools/addon-updater (o si se lanza a mano). Esa release
+#   si tools/addon-updater cambió desde la última publicación (o si se lanza a
+#   mano). Así, si una publicación falla, el siguiente push la repite. Esa release
 #   no se marca como la última, para no quitarle ese puesto a "latest".
 # Sin acciones de terceros: solo git, gh, curl, jq y rustup, que ya vienen en el
 # runner, más los paquetes de Ubuntu gcc-mingw-w64-x86-64, nsis y libfontconfig-dev. El compilador lo
@@ -117,7 +119,6 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
-      ANTES: ${{ github.event.before }}
     steps:
       - name: Descargar el commit
         run: |
@@ -128,8 +129,11 @@ jobs:
         id: cambios
         run: |
           cd src
-          # A mano, o si el diff no se puede calcular: se publica.
-          if [ "${GITHUB_EVENT_NAME}" = "push" ] && git diff --quiet "$ANTES" HEAD -- addons .github/workflows/ci.yml 2>/dev/null; then
+          # Compares against the commit the release was last published from, not
+          # the previous push: a publish that failed is retried on the next push.
+          # Run by hand, or with no release or tag to compare against: publish.
+          base="$(git rev-list -n 1 "refs/tags/latest" 2>/dev/null || true)"
+          if [ "${GITHUB_EVENT_NAME}" = "push" ] && [ -n "$base" ] && git diff --quiet "$base" HEAD -- addons .github/workflows/ci.yml 2>/dev/null; then
             echo "publicar=false" >> "$GITHUB_OUTPUT"
             echo "Sin cambios en addons/: no se publica."
           else
@@ -197,7 +201,6 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
-      ANTES: ${{ github.event.before }}
       CARGO_TERM_COLOR: never
     steps:
       - name: Descargar el commit
@@ -209,8 +212,11 @@ jobs:
         id: cambios
         run: |
           cd src
-          # A mano, o si el diff no se puede calcular: se publica.
-          if [ "${GITHUB_EVENT_NAME}" = "push" ] && git diff --quiet "$ANTES" HEAD -- tools/addon-updater 2>/dev/null; then
+          # Compares against the commit the release was last published from, not
+          # the previous push: a publish that failed is retried on the next push.
+          # Run by hand, or with no release or tag to compare against: publish.
+          base="$(git rev-list -n 1 "refs/tags/instalador" 2>/dev/null || true)"
+          if [ "${GITHUB_EVENT_NAME}" = "push" ] && [ -n "$base" ] && git diff --quiet "$base" HEAD -- tools/addon-updater 2>/dev/null; then
             echo "publicar=false" >> "$GITHUB_OUTPUT"
             echo "Sin cambios en tools/addon-updater: no se publica."
           else
