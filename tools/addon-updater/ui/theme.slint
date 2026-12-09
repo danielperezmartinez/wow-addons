@@ -1,0 +1,110 @@
+// The look of the app, in one place.
+//
+// This is the ONLY file (plus ui/assets/) to edit to change the look: components
+// in ui/components/ read every color, font, size and image from `Theme`, never
+// from literals. A test (tests/theme_tokens.rs) fails if a color literal appears
+// outside this file.
+//
+// Current theme: "Forever", it recalls the WoW Forever interface (dark textured
+// panels, bronze frames, gold titles). All art here is original or OFL-licensed;
+// nothing is taken from the game.
+
+import "assets/fonts/Marcellus-Regular.ttf";
+import "assets/fonts/ArchivoNarrow.ttf";
+
+export global Theme {
+    // ── Typography ───────────────────────────────────────────────────────────
+    out property <string> font-family: "Marcellus";           // labels and titles
+    out property <string> font-family-numbers: "Archivo Narrow"; // versions, status (lining digits)
+    out property <length> font-size-numbers: 15px;
+    out property <length> font-size-small: 12px;
+    out property <length> font-size: 14px;
+    out property <length> font-size-title: 15px;
+    out property <length> font-size-heading: 18px;
+    out property <int> font-weight: 400;
+
+    // ── Text colors ──────────────────────────────────────────────────────────
+    out property <color> text: #ffffff;
+    out property <color> text-muted: #b9b2a6;
+    out property <color> text-disabled: #7d766c;
+    out property <color> text-gold: #ffd100;        // titles, section headers
+    out property <color> text-good: #3fd23f;        // "Al día"
+    out property <color> text-warn: #ffd100;        // "Versión nueva"
+    out property <color> text-bad: #ff4a3d;         // errors
+    out property <color> text-link: #6fc3ff;
+
+    // ── Surfaces ─────────────────────────────────────────────────────────────
+    out property <color> window-background: #0d0907;
+    out property <image> panel-texture: @image-url("assets/panel-texture.png");
+    out property <color> panel-background: #1c140e;  // under the texture
+    out property <color> inset-background: #0e0a07cc; // wells: lists, path box, status
+    out property <color> header-background: #120d09;
+    out property <color> row-hover: #ffffff14;
+    out property <color> row-selected: #ffffff24;
+    out property <color> shade: #00000080;
+
+    // ── Frames (bronze metal) ────────────────────────────────────────────────
+    out property <color> frame-dark: #1b130c;
+    out property <color> frame-mid: #6e5233;
+    out property <color> frame-light: #c9a15a;
+    out property <brush> frame-brush: @linear-gradient(180deg, #d8b46c 0%, #8a6436 45%, #4a3219 100%);
+    out property <color> inset-border: #4a3a2a;
+    out property <color> divider: #5a4630;
+
+    // ── Section header bar (like "Profesiones") ──────────────────────────────
+    out property <brush> section-background: @linear-gradient(180deg, #2c2118 0%, #1d1510 100%);
+    out property <color> section-border: #7a6040;
+
+    // ── Buttons ──────────────────────────────────────────────────────────────
+    out property <brush> button-background: @linear-gradient(180deg, #9a1a12 0%, #6a0c08 55%, #4a0605 100%);
+    out property <brush> button-background-hover: @linear-gradient(180deg, #b8261b 0%, #820f0a 55%, #5a0806 100%);
+    out property <brush> button-background-pressed: @linear-gradient(180deg, #4a0605 0%, #6a0c08 100%);
+    out property <brush> button-background-disabled: @linear-gradient(180deg, #3a3633 0%, #24211f 100%);
+    out property <color> button-border: #c9a15a;
+    out property <color> button-border-disabled: #5d5650;
+    out property <color> button-text: #ffd100;
+    out property <color> button-text-hover: #ffffff;
+
+    // Close button (red square, gold cross)
+    out property <brush> close-background: @linear-gradient(180deg, #b0180f 0%, #6a0805 100%);
+    out property <brush> close-background-hover: @linear-gradient(180deg, #d42a1c 0%, #8a0c08 100%);
+    out property <color> close-cross: #ffd100;
+    // Minimize / maximize buttons of the title bar
+    out property <brush> bar-button-background: @linear-gradient(180deg, #3a2a1c 0%, #1e150e 100%);
+
+    // ── Checkbox ─────────────────────────────────────────────────────────────
+    out property <color> check-background: #0b0806;
+    out property <color> check-border: #8a7a66;
+    out property <color> check-mark: #ffd100;
+
+    // ── Bars (version / progress) ────────────────────────────────────────────
+    out property <color> bar-track: #0b0806;
+    out property <color> bar-border: #9a9188;
+    out property <brush> bar-fill: @linear-gradient(180deg, #2a62d8 0%, #0d3aa0 100%);
+    out property <brush> bar-fill-good: @linear-gradient(180deg, #2fae2f 0%, #136613 100%);
+    out property <brush> bar-fill-warn: @linear-gradient(180deg, #c8a81a 0%, #7d6608 100%);
+
+    // ── Banner (new version of the app) ──────────────────────────────────────
+    out property <brush> banner-background: @linear-gradient(90deg, #4a3a10 0%, #2a200a 60%, #1c140e 100%);
+    out property <color> banner-border: #ffd100;
+
+    // ── Medallion (round portrait at the top-left) ───────────────────────────
+    out property <image> app-icon: @image-url("assets/icon.png");
+    out property <length> medallion-size: 58px;
+
+    // ── Metrics ──────────────────────────────────────────────────────────────
+    out property <length> frame-width: 3px;
+    out property <length> radius: 4px;
+    out property <length> radius-small: 2px;
+    out property <length> spacing: 8px;
+    out property <length> spacing-large: 14px;
+    out property <length> padding: 12px;
+    out property <length> header-height: 30px;
+    out property <length> bar-button-size: 20px;
+    out property <length> bar-button-glyph-size: 9px;
+    out property <length> bar-button-stroke: 1.6px;
+    out property <length> resize-grip: 6px;
+    out property <length> row-height: 34px;
+    out property <length> button-height: 26px;
+    out property <length> bar-height: 18px;
+}

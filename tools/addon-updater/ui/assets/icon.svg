@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <!-- Original artwork for wow-addons AddonUpdater: bronze medallion, blue gem, gold download arrow. -->
+  <defs>
+    <linearGradient id="bronze" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#e8c27a"/>
+      <stop offset="0.45" stop-color="#9a7038"/>
+      <stop offset="1" stop-color="#4a3219"/>
+    </linearGradient>
+    <linearGradient id="bronzeIn" x1="0" y1="1" x2="0" y2="0">
+      <stop offset="0" stop-color="#e0b46a"/>
+      <stop offset="1" stop-color="#5a3c1c"/>
+    </linearGradient>
+    <radialGradient id="gem" cx="0.42" cy="0.35" r="0.75">
+      <stop offset="0" stop-color="#7fd0ff"/>
+      <stop offset="0.35" stop-color="#1f7fc4"/>
+      <stop offset="0.8" stop-color="#0b3466"/>
+      <stop offset="1" stop-color="#061a36"/>
+    </radialGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff1b0"/>
+      <stop offset="0.5" stop-color="#ffd100"/>
+      <stop offset="1" stop-color="#b07a10"/>
+    </linearGradient>
+  </defs>
+  <circle cx="128" cy="128" r="122" fill="#1b130c"/>
+  <circle cx="128" cy="128" r="116" fill="url(#bronze)"/>
+  <circle cx="128" cy="128" r="100" fill="url(#bronzeIn)"/>
+  <circle cx="128" cy="128" r="92" fill="#1b130c"/>
+  <circle cx="128" cy="128" r="88" fill="url(#gem)"/>
+  <g fill="#e8c27a" opacity="0.9">
+    <circle cx="128" cy="20" r="6"/><circle cx="128" cy="236" r="6"/>
+    <circle cx="20" cy="128" r="6"/><circle cx="236" cy="128" r="6"/>
+  </g>
+  <ellipse cx="104" cy="84" rx="44" ry="22" fill="#ffffff" opacity="0.14"/>
+  <path d="M110 62 h36 v58 h28 l-46 50 l-46 -50 h28 z" fill="url(#gold)" stroke="#3a2510" stroke-width="6" stroke-linejoin="round"/>
+  <path d="M74 180 v14 a6 6 0 0 0 6 6 h96 a6 6 0 0 0 6 -6 v-14" fill="none" stroke="url(#gold)" stroke-width="12" stroke-linecap="round"/>
+</svg>

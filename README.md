@@ -9,7 +9,7 @@ Solo API del juego: nada de lectores de memoria ni automatización de entradas.
 addons/<Addon>/      un addon por carpeta (.toc + .lua), se enlaza tal cual en Interface/AddOns
 scripts/link.sh      crea/quita/comprueba los symlinks en Interface/AddOns
 scripts/pull-sv.sh   copia los SavedVariables de un addon a results/ para analizarlos
-tools/AddonUpdater/  instalador para Windows: instala y actualiza los addons y exporta sus errores
+tools/addon-updater/ instalador para Windows (Rust + Slint): instala y actualiza los addons y exporta sus errores
 docs/                bóveda de Obsidian: reglas, tareas, seguridad, notas de la API (empieza en docs/README.md)
 .githooks/           hooks de gitleaks (activar una vez por clon: git config core.hooksPath .githooks)
 ```
@@ -32,12 +32,14 @@ comprueba la sintaxis.
 [`latest`](https://github.com/danielperezmartinez/wow-addons/releases/latest). Descárgalo y descomprímelo en
 `World of Warcraft\<carpeta>\Interface\AddOns`. También se puede lanzar a mano desde la pestaña Actions.
 
-**Instalador (Windows):** `AddonUpdater.exe` de la release
-[`instalador`](https://github.com/danielperezmartinez/wow-addons/releases/tag/instalador). No necesita instalación
-(.NET Framework 4.8 ya viene con Windows 10/11). Eliges la carpeta `World of Warcraft\_forever_`, y tiene
-"Actualizar" por addon, "Actualizar todo" y "Exportar errores" (un `.txt` en el Escritorio). Con el juego abierto
-no toca `Interface\AddOns`. Se compila en Linux o en el CI:
-`cd tools && dotnet build AddonUpdater -c Release && dotnet run --project AddonUpdater.Tests -c Release`.
+**Instalador (Windows):** `AddonUpdater-Setup.exe` de la release
+[`instalador`](https://github.com/danielperezmartinez/wow-addons/releases/tag/instalador). Se instala solo para tu
+usuario (sin administrador), con acceso en el menú Inicio y desinstalador en "Aplicaciones instaladas", y después se
+actualiza solo. Eliges la carpeta `World of Warcraft\_forever_`, y tiene "Actualizar" por addon, "Actualizar todo"
+y "Exportar errores" (un `.txt` en el Escritorio). Con el juego abierto no toca `Interface\AddOns`. El aspecto
+está en `tools/addon-updater/ui/theme.slint` (y `ui/assets/`). En Linux:
+`cd tools/addon-updater && cargo test` y `cargo run --example preview` (la ventana con datos de ejemplo); el `.exe`
+y su instalación los genera `installer/build-windows.sh` (en el CI, o en local con `installer/Dockerfile`).
 
 **Windows con clon del repo** (opcional; junctions, no hace falta administrador):
 

@@ -1,0 +1,325 @@
+// Main window. Layout only: the look comes from theme.slint through the components.
+
+import { ListView, AboutSlint } from "std-widgets.slint";
+import { Theme } from "theme.slint";
+import { BronzeBorder, TexturedPanel, Inset, Medallion, SectionHeader } from "components/frame.slint";
+import { WindowBar, ResizeEdges } from "components/window-bar.slint";
+import { GameButton, GameCheckBox, LinkText } from "components/controls.slint";
+import { AddonRow, AddonItem, AddonState } from "components/addon-row.slint";
+
+export { AddonItem, AddonState }
+
+export component MainWindow inherits Window {
+    in property <string> app-version: "0.0.0";
+    in property <string> game-path;
+    in property <[AddonItem]> addons;
+    in property <string> status;
+    in property <bool> status-is-error;
+    in property <bool> busy;
+    in property <bool> export-ready;
+    in-out property <bool> include-taint;
+    // Newer version of this app in the "instalador" release; "" if none.
+    in property <string> app-update;
+
+    callback browse();
+    callback check();
+    callback update-all();
+    callback export-errors();
+    callback show-export();
+    callback install(string);
+    callback update-app();
+    callback open-repo();
+    // Window chrome (the window has no system frame).
+    in property <bool> is-maximized;
+    // Message box drawn by the app ("" = hidden).
+    in property <string> dialog-title;
+    in property <string> dialog-text;
+    in property <bool> dialog-error;
+    callback dialog-closed();
+
+    callback start-drag();
+    callback start-resize(int);
+    callback minimize();
+    callback toggle-maximize();
+    callback close-window();
+
+    title: "wow-addons · Instalador";
+    no-frame: true;
+    icon: Theme.app-icon;
+    preferred-width: 820px;
+    preferred-height: 560px;
+    min-width: 660px;
+    min-height: 420px;
+    background: Theme.window-background;
+    default-font-family: Theme.font-family;
+    default-font-size: Theme.font-size;
+    default-font-weight: Theme.font-weight;
+
+    property <length> name-width: 210px;
+    property <length> version-width: 84px;
+    property <length> state-width: 150px;
+
+    frame := BronzeBorder {
+        x: 0;
+        y: 0;
+        width: parent.width;
+        height: parent.height;
+
+        TexturedPanel {
+            VerticalLayout {
+                WindowBar {
+                    title: "Instalador de addons";
+                    maximized: root.is-maximized;
+                    start-drag => { root.start-drag(); }
+                    toggle-maximize => { root.toggle-maximize(); }
+                    minimize => { root.minimize(); }
+                    close => { root.close-window(); }
+                }
+
+                VerticalLayout {
+                    padding: Theme.padding;
+                    padding-left: Theme.padding + 52px; // leave room for the medallion
+                    spacing: Theme.spacing;
+
+                    // Banner: new version of the app.
+                    if root.app-update != "": Rectangle {
+                        height: 34px;
+                        border-radius: Theme.radius-small;
+                        border-width: 1px;
+                        border-color: Theme.banner-border;
+                        background: Theme.banner-background;
+                        HorizontalLayout {
+                            padding-left: 10px;
+                            padding-right: 6px;
+                            spacing: Theme.spacing;
+                            Text {
+                                text: "Hay una versión nueva del instalador: " + root.app-update;
+                                color: Theme.text-gold;
+                                vertical-alignment: center;
+                                horizontal-stretch: 1;
+                            }
+                            VerticalLayout {
+                                alignment: center;
+                                GameButton {
+                                    text: "Actualizar instalador";
+                                    enabled: !root.busy;
+                                    clicked => { root.update-app(); }
+                                }
+                            }
+                        }
+                    }
+
+                    // Game folder.
+                    HorizontalLayout {
+                        spacing: Theme.spacing;
+                        Text {
+                            text: "Carpeta del juego";
+                            color: Theme.text-gold;
+                            vertical-alignment: center;
+                        }
+                        Inset {
+                            height: Theme.button-height;
+                            horizontal-stretch: 1;
+                            Text {
+                                x: 8px;
+                                width: parent.width - 16px;
+                                text: root.game-path == "" ? "Sin elegir: pulsa Examinar…" : root.game-path;
+                                font-family: Theme.font-family-numbers;
+                                font-size: Theme.font-size-numbers;
+                                color: root.game-path == "" ? Theme.text-disabled : Theme.text;
+                                vertical-alignment: center;
+                                overflow: elide;
+                            }
+                        }
+                        GameButton {
+                            text: "Examinar…";
+                            enabled: !root.busy;
+                            clicked => { root.browse(); }
+                        }
+                    }
+
+                    SectionHeader {
+                        title: "Addons";
+                        detail: root.addons.length == 1 ? "1 addon" : root.addons.length + " addons";
+                    }
+
+                    // Column titles.
+                    HorizontalLayout {
+                        padding-left: 12px;
+                        padding-right: 8px;
+                        spacing: Theme.spacing;
+                        height: 16px;
+                        Text { width: root.name-width; text: "Nombre"; color: Theme.text-muted; font-size: Theme.font-size-small; }
+                        Text { width: root.version-width; text: "Instalada"; color: Theme.text-muted; font-size: Theme.font-size-small; horizontal-alignment: center; }
+                        Text { width: root.version-width; text: "Disponible"; color: Theme.text-muted; font-size: Theme.font-size-small; horizontal-alignment: center; }
+                        Text { width: root.state-width; text: "Estado"; color: Theme.text-muted; font-size: Theme.font-size-small; horizontal-alignment: center; }
+                        Rectangle { }
+                    }
+
+                    Inset {
+                        vertical-stretch: 1;
+                        ListView {
+                            for item in root.addons: AddonRow {
+                                item: item;
+                                enabled: !root.busy;
+                                name-width: root.name-width;
+                                version-width: root.version-width;
+                                state-width: root.state-width;
+                                action(name) => { root.install(name); }
+                            }
+                        }
+                        if root.addons.length == 0: Text {
+                            text: root.busy ? "Comprobando…" : "Sin datos de la release. Pulsa Comprobar.";
+                            color: Theme.text-disabled;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                        }
+                    }
+
+                    // Actions.
+                    HorizontalLayout {
+                        spacing: Theme.spacing;
+                        GameButton {
+                            text: "Comprobar";
+                            enabled: !root.busy;
+                            clicked => { root.check(); }
+                        }
+                        GameButton {
+                            text: "Actualizar todo";
+                            enabled: !root.busy;
+                            clicked => { root.update-all(); }
+                        }
+                        Rectangle { width: Theme.spacing-large; }
+                        GameButton {
+                            text: "Exportar errores";
+                            enabled: !root.busy;
+                            clicked => { root.export-errors(); }
+                        }
+                        GameCheckBox {
+                            y: (parent.height - self.height) / 2;
+                            text: "Incluir taint.log";
+                            enabled: !root.busy;
+                            checked <=> root.include-taint;
+                        }
+                        if root.export-ready: LinkText {
+                            text: "Mostrar el fichero";
+                            clicked => { root.show-export(); }
+                        }
+                        Rectangle { horizontal-stretch: 1; }
+                        LinkText {
+                            text: "Acerca de";
+                            clicked => { about.show(); }
+                        }
+                    }
+
+                    // Status line.
+                    Inset {
+                        height: 26px;
+                        Text {
+                            x: 8px;
+                            width: parent.width - 16px;
+                            text: root.status;
+                            color: root.status-is-error ? Theme.text-bad : Theme.text-muted;
+                            font-family: Theme.font-family-numbers;
+                            font-size: Theme.font-size-numbers;
+                            vertical-alignment: center;
+                            overflow: elide;
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // Drawn after the frame so it sits on top of its corner.
+    Medallion {
+        x: 6px;
+        y: 5px;
+    }
+
+    if !root.is-maximized: ResizeEdges {
+        width: root.width;
+        height: root.height;
+        start-resize(edge) => { root.start-resize(edge); }
+    }
+
+    // Message box (modal: the shade catches clicks on the window under it).
+    if root.dialog-text != "": Rectangle {
+        background: Theme.shade;
+        TouchArea { }
+        BronzeBorder {
+            width: min(460px, root.width - 40px);
+            height: min(240px, root.height - 40px);
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            TexturedPanel {
+                VerticalLayout {
+                    padding: Theme.padding;
+                    spacing: Theme.spacing;
+                    Text {
+                        text: root.dialog-title;
+                        color: root.dialog-error ? Theme.text-bad : Theme.text-gold;
+                        font-size: Theme.font-size-heading;
+                        horizontal-alignment: center;
+                    }
+                    Text {
+                        vertical-stretch: 1;
+                        text: root.dialog-text;
+                        color: Theme.text;
+                        wrap: word-wrap;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+                    HorizontalLayout {
+                        alignment: center;
+                        GameButton {
+                            text: "Aceptar";
+                            clicked => { root.dialog-closed(); }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    about := PopupWindow {
+        x: (root.width - 360px) / 2;
+        y: (root.height - 300px) / 2;
+        width: 360px;
+        height: 300px;
+        close-policy: close-on-click-outside;
+        BronzeBorder {
+            TexturedPanel {
+                VerticalLayout {
+                    padding: Theme.padding;
+                    spacing: Theme.spacing;
+                    Text {
+                        text: "wow-addons · Instalador";
+                        color: Theme.text-gold;
+                        font-size: Theme.font-size-heading;
+                        horizontal-alignment: center;
+                    }
+                    Text {
+                        text: "Versión " + root.app-version;
+                        color: Theme.text-muted;
+                        font-family: Theme.font-family-numbers;
+                        font-size: Theme.font-size-numbers;
+                        horizontal-alignment: center;
+                    }
+                    Text {
+                        text: "Instala y actualiza los addons del repo desde su release. Solo toca ficheros, y nunca con el juego abierto.";
+                        color: Theme.text;
+                        wrap: word-wrap;
+                        horizontal-alignment: center;
+                    }
+                    LinkText {
+                        text: "Código en GitHub";
+                        horizontal-alignment: center;
+                        clicked => { root.open-repo(); }
+                    }
+                    AboutSlint { }
+                }
+            }
+        }
+    }
+}

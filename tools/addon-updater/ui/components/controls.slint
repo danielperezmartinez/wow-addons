@@ -1,0 +1,128 @@
+// Interactive pieces: buttons, checkbox, link and bars. Look from Theme only.
+
+import { Theme } from "../theme.slint";
+
+// Red panel button with a gold border and gold text.
+export component GameButton inherits Rectangle {
+    in property <string> text;
+    in property <bool> enabled: true;
+    in property <length> base-width: 96px;
+    callback clicked();
+
+    min-width: max(root.base-width, label.preferred-width + 28px);
+    preferred-width: self.min-width;
+    horizontal-stretch: 0;
+    height: Theme.button-height;
+    border-radius: Theme.radius;
+    border-width: 1px;
+    border-color: root.enabled ? Theme.button-border : Theme.button-border-disabled;
+    background: !root.enabled ? Theme.button-background-disabled
+        : touch.pressed ? Theme.button-background-pressed
+        : touch.has-hover ? Theme.button-background-hover
+        : Theme.button-background;
+    drop-shadow-blur: 3px;
+    drop-shadow-color: Theme.shade;
+    accessible-role: button;
+    accessible-label: root.text;
+
+    label := Text {
+        width: parent.width;
+        height: parent.height;
+        text: root.text;
+        font-size: Theme.font-size;
+        color: !root.enabled ? Theme.text-disabled
+            : touch.has-hover ? Theme.button-text-hover
+            : Theme.button-text;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        y: touch.pressed ? 1px : 0px;
+    }
+    touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: root.enabled ? pointer : default;
+        clicked => { root.clicked(); }
+    }
+}
+
+export component GameCheckBox inherits Rectangle {
+    in property <string> text;
+    in property <bool> enabled: true;
+    in-out property <bool> checked;
+    height: 22px;
+    min-width: lay.preferred-width;
+    accessible-role: checkbox;
+    accessible-checked: root.checked;
+    accessible-label: root.text;
+
+    lay := HorizontalLayout {
+        spacing: 6px;
+        alignment: start;
+        Rectangle {
+            width: 16px;
+            height: 16px;
+            y: (parent.height - self.height) / 2;
+            background: Theme.check-background;
+            border-width: 1px;
+            border-color: touch.has-hover && root.enabled ? Theme.frame-light : Theme.check-border;
+            border-radius: Theme.radius-small;
+            Text {
+                text: "✔";
+                visible: root.checked;
+                color: Theme.check-mark;
+                font-size: 13px;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+        }
+        Text {
+            text: root.text;
+            color: root.enabled ? Theme.text : Theme.text-disabled;
+            font-size: Theme.font-size;
+            vertical-alignment: center;
+        }
+    }
+    touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: root.enabled ? pointer : default;
+        clicked => { root.checked = !root.checked; }
+    }
+}
+
+export component LinkText inherits Text {
+    callback clicked();
+    color: touch.has-hover ? Theme.text : Theme.text-link;
+    font-size: Theme.font-size-small;
+    vertical-alignment: center;
+    accessible-role: button;
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+// Bar with centred text, like the skill and reputation bars of the game.
+export component GameBar inherits Rectangle {
+    in property <float> value; // 0..1
+    in property <string> text;
+    in property <brush> fill: Theme.bar-fill;
+    height: Theme.bar-height;
+    border-radius: Theme.radius-small + 1px;
+    background: Theme.bar-track;
+    border-width: 1px;
+    border-color: Theme.bar-border;
+    Rectangle {
+        x: 2px;
+        y: 2px;
+        height: parent.height - 4px;
+        width: (parent.width - 4px) * clamp(root.value, 0, 1);
+        border-radius: Theme.radius-small;
+        background: root.fill;
+    }
+    Text {
+        text: root.text;
+        color: Theme.text;
+        font-size: Theme.font-size-small;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+}

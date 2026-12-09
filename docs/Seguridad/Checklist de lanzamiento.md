@@ -4,7 +4,7 @@ Tipo: Checklist
 Estado: Pendiente
 Resumen: Estado de la configuración de GitHub fuera del código (visibilidad, secret scanning, push protection, avisos privados, protección de main, hooks) que ningún test del repo comprueba.
 Última revisión: 2026-11-28
-Última modificación: 2026-11-28T00:00:00+01:00
+Última modificación: 2026-12-09T15:00:00+01:00
 ---
 
 # Checklist de lanzamiento
@@ -31,8 +31,8 @@ GitHub.
 - [x] Hooks activos en el clon del PC de desarrollo (`core.hooksPath` =
       `.githooks`), gitleaks instalado y fichero de patrones personales fuera
       del repo (2026-11-28). Repetir en cualquier clon nuevo.
-- [ ] Alertas de Dependabot activadas (no hay dependencias, pero cubre las
-      acciones si algún día se usan).
+- [ ] Alertas de Dependabot activadas. Desde el 2026-12-09 sí hay dependencias:
+      los crates del instalador (`tools/addon-updater/Cargo.lock`).
 
 ## Revisiones
 

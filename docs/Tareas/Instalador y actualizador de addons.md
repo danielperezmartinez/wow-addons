@@ -194,7 +194,7 @@ Comprobado el 2026-12-09:
 ## Resultado
 
 AddonUpdater 0.1.0 publicado en la release `instalador` y en uso en el PC de
-juego. Se sustituirá por [[Instalador en Rust con aspecto de Forever]]. Mejoras posibles, sin tarea abierta: detectar la ruta del juego desde el
+juego. Sustituido el 2026-12-09 por [[Instalador en Rust con aspecto de Forever]] (el código C# se retiró del repo; queda en el historial). Mejoras posibles, sin tarea abierta: detectar la ruta del juego desde el
 registro de Battle.net y concordar los plurales del informe ("1 veces").
 
 ### 0.1.1: sin caché al comprobar (2026-12-09)

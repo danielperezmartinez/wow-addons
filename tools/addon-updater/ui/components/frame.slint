@@ -1,0 +1,101 @@
+// Window frame pieces: the textured panel with a bronze border and the round
+// medallion, plus the dark "inset" wells. Colors and sizes come from Theme.
+
+import { Theme } from "../theme.slint";
+
+// A bronze bevelled border around its content.
+export component BronzeBorder inherits Rectangle {
+    in property <length> thickness: Theme.frame-width;
+    border-radius: Theme.radius;
+    background: Theme.frame-brush;
+    drop-shadow-blur: 6px;
+    drop-shadow-color: Theme.shade;
+
+    inner := Rectangle {
+        x: root.thickness;
+        y: root.thickness;
+        width: parent.width - 2 * root.thickness;
+        height: parent.height - 2 * root.thickness;
+        border-radius: max(0px, Theme.radius - root.thickness / 2);
+        background: Theme.frame-dark;
+        clip: true;
+        @children
+    }
+}
+
+// Textured dark surface (fills its parent).
+export component TexturedPanel inherits Rectangle {
+    background: Theme.panel-background;
+    clip: true;
+    Image {
+        width: parent.width;
+        height: parent.height;
+        source: Theme.panel-texture;
+        horizontal-tiling: repeat;
+        vertical-tiling: repeat;
+    }
+    @children
+}
+
+// Darker well for lists, the path box and the status line.
+export component Inset inherits Rectangle {
+    background: Theme.inset-background;
+    border-width: 1px;
+    border-color: Theme.inset-border;
+    border-radius: Theme.radius-small;
+    @children
+}
+
+// Round portrait in the top-left corner of a frame.
+export component Medallion inherits Rectangle {
+    in property <image> source: Theme.app-icon;
+    width: Theme.medallion-size;
+    height: Theme.medallion-size;
+    border-radius: self.width / 2;
+    background: Theme.frame-brush;
+    drop-shadow-blur: 8px;
+    drop-shadow-color: Theme.shade;
+    Rectangle {
+        x: 3px;
+        y: 3px;
+        width: parent.width - 6px;
+        height: parent.height - 6px;
+        border-radius: self.width / 2;
+        background: Theme.frame-dark;
+        clip: true;
+        Image {
+            width: parent.width;
+            height: parent.height;
+            source: root.source;
+            image-fit: contain;
+        }
+    }
+}
+
+// Gold title with a horizontal rule, like the section headers of the game windows.
+export component SectionHeader inherits Rectangle {
+    in property <string> title;
+    in property <string> detail;
+    height: 26px;
+    border-radius: Theme.radius-small;
+    background: Theme.section-background;
+    border-width: 1px;
+    border-color: Theme.section-border;
+    HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 10px;
+        Text {
+            text: root.title;
+            color: Theme.text-gold;
+            font-size: Theme.font-size;
+            vertical-alignment: center;
+        }
+        Text {
+            text: root.detail;
+            color: Theme.text-muted;
+            font-size: Theme.font-size-small;
+            horizontal-alignment: right;
+            vertical-alignment: center;
+        }
+    }
+}

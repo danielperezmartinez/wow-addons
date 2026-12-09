@@ -4,9 +4,9 @@
 # SavedVariables copiados del juego para analizar (pueden llevar nombres de cuenta/personaje)
 results/
 
-# Compilación de tools/ (dotnet)
-tools/**/bin/
-tools/**/obj/
+# Compilación de tools/ (cargo) y paquetes del instalador
+tools/**/target/
+tools/**/dist/
 
 # Herramientas
 .claude/

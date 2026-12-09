@@ -1,0 +1,113 @@
+// Title bar of the frameless window, with its own minimize/maximize/close
+// buttons, plus the invisible edges used to resize. Look from Theme only.
+
+import { Theme } from "../theme.slint";
+
+component BarButton inherits Rectangle {
+    in property <string> glyph; // SVG path commands in a 10x10 box
+    in property <bool> danger;
+    in property <string> label;
+    callback clicked();
+    width: Theme.bar-button-size;
+    height: Theme.bar-button-size;
+    border-radius: Theme.radius-small;
+    border-width: 1px;
+    border-color: Theme.button-border;
+    background: root.danger
+        ? (touch.has-hover ? Theme.close-background-hover : Theme.close-background)
+        : (touch.has-hover ? Theme.button-background-hover : Theme.bar-button-background);
+    accessible-role: button;
+    accessible-label: root.label;
+    Path {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        width: Theme.bar-button-glyph-size;
+        height: Theme.bar-button-glyph-size;
+        viewbox-width: 10;
+        viewbox-height: 10;
+        commands: root.glyph;
+        stroke: touch.has-hover ? Theme.button-text-hover : Theme.close-cross;
+        stroke-width: Theme.bar-button-stroke;
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+export component WindowBar inherits Rectangle {
+    in property <string> title;
+    in property <bool> maximized;
+    callback start-drag();
+    callback toggle-maximize();
+    callback minimize();
+    callback close();
+
+    height: Theme.header-height;
+    background: Theme.header-background;
+
+    // Drag area: the whole bar except the buttons.
+    TouchArea {
+        pointer-event(ev) => {
+            if ev.kind == PointerEventKind.down && ev.button == PointerEventButton.left {
+                root.start-drag();
+            }
+        }
+        double-clicked => { root.toggle-maximize(); }
+    }
+    Rectangle {
+        y: parent.height - 1px;
+        height: 1px;
+        background: Theme.divider;
+    }
+    Text {
+        text: root.title;
+        color: Theme.text-gold;
+        font-size: Theme.font-size-title;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+    HorizontalLayout {
+        alignment: end;
+        padding-right: 4px;
+        spacing: 4px;
+        VerticalLayout {
+            alignment: center;
+            BarButton { glyph: "M 0 9 L 10 9"; label: "Minimizar"; clicked => { root.minimize(); } }
+        }
+        VerticalLayout {
+            alignment: center;
+            BarButton { glyph: root.maximized ? "M 0 3 L 7 3 L 7 10 L 0 10 Z M 3 3 L 3 0 L 10 0 L 10 7 L 7 7" : "M 0 0 L 10 0 L 10 10 L 0 10 Z"; label: "Maximizar"; clicked => { root.toggle-maximize(); } }
+        }
+        VerticalLayout {
+            alignment: center;
+            BarButton { glyph: "M 0 0 L 10 10 M 10 0 L 0 10"; danger: true; label: "Cerrar"; clicked => { root.close(); } }
+        }
+    }
+}
+
+component Grip inherits TouchArea {
+    in property <int> edge;
+    callback start(int);
+    pointer-event(ev) => {
+        if ev.kind == PointerEventKind.down && ev.button == PointerEventButton.left {
+            root.start(root.edge);
+        }
+    }
+}
+
+// Invisible edges and corners to resize the frameless window.
+// Edge numbering: 0 N, 1 S, 2 E, 3 W, 4 NE, 5 NW, 6 SE, 7 SW.
+export component ResizeEdges {
+    in property <length> grip: Theme.resize-grip;
+    callback start-resize(int);
+
+    Grip { edge: 0; x: root.grip; y: 0; width: parent.width - 2 * root.grip; height: root.grip; mouse-cursor: ns-resize; start(e) => { root.start-resize(e); } }
+    Grip { edge: 1; x: root.grip; y: parent.height - root.grip; width: parent.width - 2 * root.grip; height: root.grip; mouse-cursor: ns-resize; start(e) => { root.start-resize(e); } }
+    Grip { edge: 2; x: parent.width - root.grip; y: root.grip; width: root.grip; height: parent.height - 2 * root.grip; mouse-cursor: ew-resize; start(e) => { root.start-resize(e); } }
+    Grip { edge: 3; x: 0; y: root.grip; width: root.grip; height: parent.height - 2 * root.grip; mouse-cursor: ew-resize; start(e) => { root.start-resize(e); } }
+    Grip { edge: 4; x: parent.width - root.grip; y: 0; width: root.grip; height: root.grip; mouse-cursor: nesw-resize; start(e) => { root.start-resize(e); } }
+    Grip { edge: 5; x: 0; y: 0; width: root.grip; height: root.grip; mouse-cursor: nwse-resize; start(e) => { root.start-resize(e); } }
+    Grip { edge: 6; x: parent.width - root.grip; y: parent.height - root.grip; width: root.grip; height: root.grip; mouse-cursor: nwse-resize; start(e) => { root.start-resize(e); } }
+    Grip { edge: 7; x: 0; y: parent.height - root.grip; width: root.grip; height: root.grip; mouse-cursor: nesw-resize; start(e) => { root.start-resize(e); } }
+}

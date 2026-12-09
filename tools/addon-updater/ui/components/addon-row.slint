@@ -1,0 +1,85 @@
+// One addon in the list: name, versions, state bar and its button.
+
+import { Theme } from "../theme.slint";
+import { GameButton, GameBar } from "controls.slint";
+
+export enum AddonState { up-to-date, outdated, not-installed, no-version, no-folder }
+
+export struct AddonItem {
+    name: string,
+    installed: string,
+    available: string,
+    state: AddonState,
+    state-text: string,
+    action: string, // "" when there is nothing to do
+}
+
+export component AddonRow inherits Rectangle {
+    in property <AddonItem> item;
+    in property <bool> enabled: true;
+    in property <length> name-width: 200px;
+    in property <length> version-width: 90px;
+    in property <length> state-width: 150px;
+    callback action(string);
+
+    height: Theme.row-height;
+    background: touch.has-hover ? Theme.row-hover : transparent;
+    touch := TouchArea { }
+
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 8px;
+        spacing: Theme.spacing;
+        Text {
+            width: root.name-width;
+            text: root.item.name;
+            color: Theme.text;
+            font-size: Theme.font-size;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+        Text {
+            width: root.version-width;
+            text: root.item.installed;
+            font-family: Theme.font-family-numbers;
+            font-size: Theme.font-size-numbers;
+            color: Theme.text-muted;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+        Text {
+            width: root.version-width;
+            text: root.item.available;
+            font-family: Theme.font-family-numbers;
+            font-size: Theme.font-size-numbers;
+            color: root.item.state == AddonState.outdated ? Theme.text-warn : Theme.text-muted;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+        VerticalLayout {
+            width: root.state-width;
+            alignment: center;
+            GameBar {
+                text: root.item.state-text;
+                value: root.item.state == AddonState.up-to-date ? 1.0
+                    : root.item.state == AddonState.outdated ? 0.6
+                    : root.item.state == AddonState.no-version ? 0.3
+                    : 0.0;
+                fill: root.item.state == AddonState.up-to-date ? Theme.bar-fill-good
+                    : root.item.state == AddonState.outdated ? Theme.bar-fill-warn
+                    : Theme.bar-fill;
+            }
+        }
+        Rectangle { horizontal-stretch: 1; }
+        VerticalLayout {
+            alignment: center;
+            GameButton {
+                base-width: 104px;
+                visible: root.item.action != "";
+                text: root.item.action;
+                enabled: root.enabled;
+                clicked => { root.action(root.item.name); }
+            }
+        }
+    }
+}

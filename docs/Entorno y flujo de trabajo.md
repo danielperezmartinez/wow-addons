@@ -23,10 +23,10 @@ explica el porqué y los escollos conocidos.
 - Antes, con `package.yml` y su filtro `paths`, el primer push de `main` no lo
   disparó (el filtro no salta al crear la rama). `ci.yml` no usa `paths`: decide
   con un diff y, si no puede calcularlo, publica.
-- Con el instalador (`AddonUpdater.exe`, release `instalador`) el usuario instala
-  y actualiza sin descomprimir a mano: lee `versions.json` de `latest` y lo compara
+- Con el instalador (`AddonUpdater-Setup.exe`, release `instalador`; se
+  actualiza solo) el usuario instala y actualiza sin descomprimir a mano: lee `versions.json` de `latest` y lo compara
   con el `## Version` del `.toc` instalado. Detalle en
-  [[Tareas/Instalador y actualizador de addons]].
+  [[Tareas/Instalador en Rust con aspecto de Forever]].
 - `scripts/link.*` y `scripts/pull-sv.*` existen para jugar con un clon en la misma
   máquina, pero en la práctica **no se usan**.
 
@@ -41,9 +41,16 @@ explica el porqué y los escollos conocidos.
 ## Herramientas en el PC de desarrollo
 
 - Hay `lua5.1`, `luac5.1` y `luajit`.
-- Hay SDK de `dotnet` (10): compila el instalador (`net48`, con el paquete de
-  referencias de Microsoft) y ejecuta sus pruebas (`net8.0`, se ejecuta con el
-  runtime instalado). No hay `mono` ni `wine`: la interfaz no se puede abrir aquí.
+- Hay `cargo`/`rustup`: el instalador (`tools/addon-updater`) se prueba con
+  `cargo test` y su ventana se abre aquí con `cargo run --example preview` (datos
+  de ejemplo) o `cargo run` (la app real, sin carpeta de juego). El compilador lo
+  fija `rust-toolchain.toml`.
+- **Compilar con `CARGO_TARGET_DIR` fuera del repo** (p. ej. en `/tmp`): la
+  compilación de Slint ocupa varios GB y el disco ya se llenó una vez.
+- El `.exe` de Windows y su instalación NSIS no se compilan en el sistema (no hay
+  mingw ni NSIS instalados) sino en Docker, con `installer/Dockerfile`, que copia
+  el entorno del CI (instrucciones en el propio fichero). No hay `wine`: el `.exe`
+  solo se prueba en el PC de juego.
 - No hay VS Code, `luacheck`, `stylua` ni `lua-language-server`; `python3` no tiene
   PyYAML (para validar YAML, dejar que lo haga el CI o pedir permiso para una
   herramienta).

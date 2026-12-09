@@ -1,18 +1,19 @@
 # CI del repo. Reglas en docs/README.md.
 # - Verificar: sintaxis Lua 5.1 de todos los addons.
 # - Fugas: gitleaks sobre todo el historial, los mensajes y el nombre de rama.
-# - Instalador: compila tools/AddonUpdater (.exe para Windows, .NET Framework 4.8)
-#   y pasa sus pruebas.
+# - Instalador: pasa clippy y las pruebas de tools/addon-updater (Rust) y compila
+#   para Windows AddonUpdater.exe y su instalación NSIS.
 # - Publicar: empaqueta cada addon de addons/ en <Addon>.zip y los publica, junto
 #   con versions.json (el "## Version" de cada .toc), en la release "latest", solo
 #   si Verificar y Fugas pasan y el push a main toca addons/ (o si se lanza a mano).
 #   Descarga sin herramientas: https://github.com/<owner>/<repo>/releases/latest
-# - Publicar instalador: publica AddonUpdater.exe en la release "instalador" si el
-#   push a main toca tools/AddonUpdater (o si se lanza a mano). Esa release no se
-#   marca como la última, para no quitarle ese puesto a "latest".
-# Sin acciones de terceros: solo git, gh, curl, jq y dotnet, que ya vienen en el
-# runner. La única descarga de NuGet es Microsoft.NETFramework.ReferenceAssemblies,
-# fijada con su hash en tools/AddonUpdater/packages.lock.json.
+# - Publicar instalador: publica AddonUpdater-Setup.exe y app.json (versión y
+#   SHA-256, lo que lee la app para actualizarse sola) en la release "instalador"
+#   si el push a main toca tools/addon-updater (o si se lanza a mano). Esa release
+#   no se marca como la última, para no quitarle ese puesto a "latest".
+# Sin acciones de terceros: solo git, gh, curl, jq y rustup, que ya vienen en el
+# runner, más los paquetes de Ubuntu gcc-mingw-w64-x86-64 y nsis. El compilador lo
+# fija tools/addon-updater/rust-toolchain.toml y los crates, Cargo.lock (--locked).
 name: ci
 
 on:
@@ -52,23 +53,26 @@ jobs:
     name: Instalador
     runs-on: ubuntu-latest
     env:
-      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
-      DOTNET_NOLOGO: "1"
+      CARGO_TERM_COLOR: never
+      RUSTFLAGS: -Dwarnings
     steps:
       - name: Descargar el commit
         run: |
           git init -q src
           git -C src fetch -q --depth 1 "https://github.com/${GITHUB_REPOSITORY}.git" "${GITHUB_SHA}"
           git -C src checkout -q FETCH_HEAD
-      - name: Compilar y probar
+      - name: Instalar mingw y NSIS
+        run: sudo apt-get install -y -qq gcc-mingw-w64-x86-64 nsis >/dev/null
+      - name: Clippy y pruebas
         run: |
-          cd src/tools
-          dotnet --version
-          dotnet restore AddonUpdater --locked-mode
-          dotnet restore AddonUpdater.Tests --locked-mode
-          dotnet build AddonUpdater -c Release --no-restore
-          dotnet run --project AddonUpdater.Tests -c Release --no-restore
-          ls -l AddonUpdater/bin/Release/net48/AddonUpdater.exe
+          cd src/tools/addon-updater
+          rustc --version
+          cargo clippy --locked --all-targets
+          cargo test --locked
+      - name: Compilar para Windows
+        run: |
+          cd src/tools/addon-updater
+          OUT="$GITHUB_WORKSPACE/dist" installer/build-windows.sh
 
   fugas:
     name: Fugas
@@ -188,22 +192,21 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
       ANTES: ${{ github.event.before }}
-      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
-      DOTNET_NOLOGO: "1"
+      CARGO_TERM_COLOR: never
     steps:
       - name: Descargar el commit
         run: |
           git clone -q "https://github.com/${GITHUB_REPOSITORY}.git" src
           git -C src checkout -q "${GITHUB_SHA}"
 
-      - name: ¿Cambia algo en tools/AddonUpdater?
+      - name: ¿Cambia algo en tools/addon-updater?
         id: cambios
         run: |
           cd src
           # A mano, o si el diff no se puede calcular: se publica.
-          if [ "${GITHUB_EVENT_NAME}" = "push" ] && git diff --quiet "$ANTES" HEAD -- tools/AddonUpdater 2>/dev/null; then
+          if [ "${GITHUB_EVENT_NAME}" = "push" ] && git diff --quiet "$ANTES" HEAD -- tools/addon-updater 2>/dev/null; then
             echo "publicar=false" >> "$GITHUB_OUTPUT"
-            echo "Sin cambios en tools/AddonUpdater: no se publica."
+            echo "Sin cambios en tools/addon-updater: no se publica."
           else
             echo "publicar=true" >> "$GITHUB_OUTPUT"
           fi
@@ -211,27 +214,25 @@ jobs:
       - name: Compilar
         if: steps.cambios.outputs.publicar == 'true'
         run: |
-          cd src/tools
-          dotnet restore AddonUpdater --locked-mode
-          dotnet build AddonUpdater -c Release --no-restore
-          mkdir ../../dist
-          cp AddonUpdater/bin/Release/net48/AddonUpdater.exe ../../dist/
-          sha256sum ../../dist/AddonUpdater.exe
+          sudo apt-get install -y -qq gcc-mingw-w64-x86-64 nsis >/dev/null
+          cd src/tools/addon-updater
+          OUT="$GITHUB_WORKSPACE/dist" installer/build-windows.sh
 
       - name: Publicar la release "instalador"
         if: steps.cambios.outputs.publicar == 'true'
         run: |
           short="${GITHUB_SHA::7}"
-          version="$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' src/tools/AddonUpdater/AddonUpdater.csproj | head -n 1)"
-          hash="$(sha256sum dist/AddonUpdater.exe | cut -d' ' -f1)"
+          version="$(jq -r .version dist/app.json)"
+          hash="$(jq -r .sha256 dist/app.json)"
           notes="AddonUpdater ${version}, commit ${short} ($(date -u +%Y-%m-%d\ %H:%M) UTC).
-          SHA-256: ${hash}
+          SHA-256 de AddonUpdater-Setup.exe: ${hash}
 
           Instala y actualiza los addons de la release \"latest\" y exporta sus
-          registros de errores. Descarga AddonUpdater.exe y ábrelo; no necesita
-          instalación (usa .NET Framework 4.8, que ya trae Windows 10/11).
+          registros de errores. Descarga AddonUpdater-Setup.exe y ábrelo: se
+          instala solo para tu usuario, sin permisos de administrador, con acceso
+          en el menú Inicio. Después se actualiza solo desde la propia app.
           Windows SmartScreen avisará la primera vez: Más información → Ejecutar
-          de todas formas. Cierra el juego antes de instalar o actualizar."
+          de todas formas. Cierra el juego antes de instalar o actualizar addons."
           gh release delete instalador --cleanup-tag --yes 2>/dev/null || true
-          gh release create instalador dist/AddonUpdater.exe --target "${GITHUB_SHA}" --latest=false \
+          gh release create instalador dist/AddonUpdater-Setup.exe dist/app.json --target "${GITHUB_SHA}" --latest=false \
             --title "Instalador ${version} (${short})" --notes "${notes}"

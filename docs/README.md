@@ -172,9 +172,11 @@ lo que se haga con MCP, CLI o panel.
     en local, los hooks de `.githooks/`.
   - El job **Publicar** solo corre si las dos pasan.
 - También en `ci.yml`, sin ser obligatorio en la protección de `main`:
-  **Instalador** compila y prueba [[Tareas/Instalador y actualizador de addons|el
-  instalador]] (`tools/AddonUpdater`; en local, los mismos `dotnet` del job), y
-  **Publicar instalador** lo sube a la release `instalador`.
+  **Instalador** pasa clippy y las pruebas de [[Tareas/Instalador en Rust con aspecto de Forever|el
+  instalador]] (`tools/addon-updater`; en local, `cargo clippy --all-targets` y
+  `cargo test`) y lo compila para Windows con su instalación NSIS
+  (`installer/build-windows.sh`), y **Publicar instalador** sube
+  `AddonUpdater-Setup.exe` y `app.json` a la release `instalador`.
 - **Una tarea que toque un addon no pasa a `Hecha`** hasta que esas
   comprobaciones estén en verde y la lista de comprobación de [[normas]] esté
   repasada, y su sección "Verificación" lo deja escrito (qué se ejecutó y dónde).
@@ -200,8 +202,9 @@ toque `addons/`, y antes de proponer un addon nuevo se evalúa contra ellas.
 - Las pruebas en el juego las hace el usuario, con instrucciones claras, paso a
   paso y con rutas de Windows (`World of Warcraft\<carpeta>\…`).
 - El PC de juego recibe los addons como `.zip` desde la release `latest`, con
-  el navegador o con el instalador (`AddonUpdater.exe`, portátil, sin instalar
-  nada: [[Tareas/Instalador y actualizador de addons]]). Los SavedVariables vuelven a mano y se dejan en `results/` (no se
+  el navegador o con el instalador (`AddonUpdater-Setup.exe`, se instala para el
+  usuario sin administrador y se actualiza solo:
+  [[Tareas/Instalador en Rust con aspecto de Forever]]). Los SavedVariables vuelven a mano y se dejan en `results/` (no se
   versiona: lleva el nombre de la cuenta).
 - No se instala software del sistema sin aprobación. Para JavaScript, pnpm
   (nunca npm/npx).
@@ -248,7 +251,7 @@ toque `addons/`, y antes de proponer un addon nuevo se evalúa contra ellas.
 ### 5. Idioma
 
 - Código, identificadores, comentarios de código y textos del `.toc`: inglés.
-- Textos de la interfaz del instalador (`tools/AddonUpdater`): español, porque
+- Textos de la interfaz del instalador (`tools/addon-updater`): español, porque
   los lee el usuario.
 - Mensajes de commit: inglés.
 - Documentación (esta bóveda, `README.md` raíz) y comunicación con el usuario:
@@ -287,8 +290,8 @@ addons/<Addon>/      un addon por carpeta (.toc + .lua), se empaqueta tal cual
 scripts/             enlaces (link.*), copia de SavedVariables (pull-sv.*) y
                      conversores de SavedVariables (rosterreport-json.lua)
 .githooks/           hooks de gitleaks (ver Seguridad)
-tools/AddonUpdater/  instalador para el PC de juego (C# WinForms, .NET Framework 4.8);
-                     su lógica se prueba con tools/AddonUpdater.Tests
+tools/addon-updater/ instalador para el PC de juego (Rust + Slint, instalación NSIS);
+                     el aspecto solo en ui/theme.slint y ui/assets/, pruebas con cargo test
 .github/workflows/   ci.yml: Verificar, Fugas, Publicar, Instalador, Publicar instalador
 docs/                esta bóveda
 results/             SavedVariables copiados del juego (no se versiona)
