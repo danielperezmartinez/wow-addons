@@ -1,11 +1,11 @@
 ---
 Nombre: Segunda ronda de ProbeAuras
-Estado: Planificando
+Estado: Archivada
 Resumen: Cerrar lo que la primera ronda dejó sin concluir si algún addon nuevo lo necesita. Pendiente: aura por spellID con el aura activa, auraInstanceID guardado fuera de combate, UNIT_AURA, C_Secrets, ítems del CDM activado, cargas, mazmorra.
-Decisiones:
+Decisiones: El usuario retira ProbeAuras el 2026-12-09 (fue una primera toma de contacto); esta ronda no se hará.
 Bloqueada: []
 Fecha de creación: 2026-11-28T00:00:00+01:00
-Última modificación: 2026-11-28T00:00:00+01:00
+Última modificación: 2026-12-09T00:00:00+01:00
 ---
 
 # Segunda ronda de ProbeAuras

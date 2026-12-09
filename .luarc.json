@@ -10,13 +10,11 @@
   "workspace.checkThirdParty": false,
   "workspace.ignoreDir": [".claude", "results"],
   "diagnostics.globals": [
-    "ProbeAurasDB",
     "RosterReportDB",
     "RosterReportExportFrame",
     "RosterReport_OnAddonCompartmentClick",
     "RosterReport_OnAddonCompartmentEnter",
     "RosterReport_OnAddonCompartmentLeave",
-    "SLASH_PROBEAURAS1",
     "SLASH_RAIDSTYLEFRAMES1",
     "SLASH_RAIDSTYLEFRAMES2",
     "RaidStyleFramesErrors",

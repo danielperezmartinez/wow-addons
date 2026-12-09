@@ -1,5 +1,8 @@
 # Prueba en el juego: ProbeAuras
 
+> **Retirada el 2026-12-09** ([[Retirar ProbeAuras]]): el addon ya no está en el repo ni en la release. Esta guía
+> queda como histórico.
+
 > Primera ronda hecha el 2026-11-23 ([[Sonda ProbeAuras en Forever (primera ronda)]]). Para la siguiente, aplicar
 > las lecciones de [[Entorno y flujo de trabajo#Cómo escribir guías de prueba en el juego]]: el recuadro **no es
 > en vivo** (solo cambia con cada `snap`), `/probe snap dentro` se escribe **mientras se pega al muñeco**, y el

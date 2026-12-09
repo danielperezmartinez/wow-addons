@@ -50,7 +50,7 @@ archivo no puede leerse, el agente debe detenerse e informar al usuario.
   representa una unidad de conocimiento realmente distinta.
 - Notas de referencia fuera de los sistemas: [[normas]] (normas anti-baneo, fuente
   única), [[notas-api-midnight]] (lo que se sabe de la API de Forever, probado y
-  recopilado), [[prueba-probeauras]] (guía de la sonda ProbeAuras) y
+  recopilado), [[prueba-probeauras]] (guía de la sonda ProbeAuras, ya retirada; histórico) y
   [[Entorno y flujo de trabajo]] (los dos PC, ida y vuelta de addons y
   SavedVariables, herramientas y escollos).
 

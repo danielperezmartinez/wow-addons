@@ -18,7 +18,8 @@ Normas obligatorias (anti-baneo): [docs/normas.md](docs/normas.md).
 
 Addons:
 
-- `ProbeAuras` — sonda **desechable** para ver qué devuelven auras y cooldowns dentro y fuera de combate. Guía: [docs/prueba-probeauras.md](docs/prueba-probeauras.md).
+- `RaidStyleFrames` — aspecto de marco de banda para los marcos de jugador, mascota, objetivo y objetivo del objetivo. Solo visual. `/rsf`.
+- `RosterReport` — anota lo que cada personaje lleva en bolsas, banco, correo y equipo, para usarlo fuera del juego. Solo lectura. `/roster`.
 
 ## Enlazar con el juego
 
@@ -43,7 +44,7 @@ no toca `Interface\AddOns`. Se compila en Linux o en el CI:
 1. Opcional: crea `.wow-addons-path` en la raíz del clon con la ruta de `Interface\AddOns`, una por línea.
    Sin él se usan `C:\Program Files (x86)\World of Warcraft\_retail_` y `\_forever_` si existen.
 2. `powershell -ExecutionPolicy Bypass -File scripts\link.ps1` (enlaza todos); `... link.ps1 status`;
-   `... link.ps1 unlink ProbeAuras`. Resultados: `scripts\pull-sv.ps1`.
+   `... link.ps1 unlink <Addon>`. Resultados: `scripts\pull-sv.ps1 <Addon>`.
 
 **Linux/Wine** (si algún día se juega aquí): igual con `scripts/link.sh` y `scripts/pull-sv.sh` (symlinks;
 Wine los sigue). `.wow-addons-path` es obligatorio. Ejecútalos desde el checkout principal.

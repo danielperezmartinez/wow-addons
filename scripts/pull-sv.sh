@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 # Copia el SavedVariables de un addon desde WTF/ a results/ (no versionado) para analizarlo.
 #
-#   scripts/pull-sv.sh [Addon]          (por defecto: ProbeAuras)
+#   scripts/pull-sv.sh <Addon>
 #
 # Usa las mismas carpetas AddOns que link.sh; WTF está en <AddOns>/../../WTF.
 # Los SavedVariables se escriben al hacer /reload, salir del personaje o cerrar el juego.
 set -euo pipefail
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-NAME="${1:-ProbeAuras}"
+NAME="${1:?Uso: scripts/pull-sv.sh <Addon>}"
 OUT="$REPO/results"
 mkdir -p "$OUT"
 

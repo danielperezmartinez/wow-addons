@@ -1,9 +1,9 @@
 # Windows: copia el SavedVariables de un addon a results\ (no versionado).
 #
-#   powershell -ExecutionPolicy Bypass -File scripts\pull-sv.ps1 [Addon]     (por defecto ProbeAuras)
+#   powershell -ExecutionPolicy Bypass -File scripts\pull-sv.ps1 <Addon>
 #
 # Usa los mismos destinos que link.ps1; WTF está en <AddOns>\..\..\WTF.
-param([string]$Name = 'ProbeAuras')
+param([Parameter(Mandatory = $true)][string]$Name)
 $ErrorActionPreference = 'Stop'
 $Repo = Split-Path -Parent $PSScriptRoot
 $out = Join-Path $Repo 'results'
