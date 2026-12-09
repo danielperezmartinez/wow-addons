@@ -18,7 +18,10 @@
 -- PLAYER_REGEN_ENABLED); colours may change in combat. In a vehicle the player frame
 -- gets Blizzard's look and layout back.
 -- /rsf (or /pcc) prints a short diagnostic for in-game tests; /rsf scan <frame> lists the
--- visible pieces of a frame by name.
+-- visible pieces of a frame by name; /rsf errors [clear|test] shows the error log
+-- (ErrorLog.lua).
+
+local _, ns = ...
 
 local HEALTH_TEXTURE = "Interface\\RaidFrame\\Raid-Bar-Hp-Fill"
 local POWER_TEXTURE = "Interface\\RaidFrame\\Raid-Bar-Resource-Fill"
@@ -753,6 +756,10 @@ SLASH_RAIDSTYLEFRAMES1 = "/rsf"
 SLASH_RAIDSTYLEFRAMES2 = "/pcc"
 SlashCmdList.RAIDSTYLEFRAMES = function(msg)
   local cmd, arg = (msg or ""):match("^(%S*)%s*(%S*)")
+  if cmd == "errors" then
+    if ns.errorsCommand then ns.errorsCommand(arg, p) end
+    return
+  end
   if cmd == "scan" then
     local skin = skinOf(arg ~= "" and arg or "target")
     if skin then scan(skin) else p("usage: /rsf scan player|pet|target|tot") end
