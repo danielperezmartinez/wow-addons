@@ -1,11 +1,11 @@
 ---
 Nombre: Instalador y actualizador de addons
-Estado: Planificando
-Resumen: Aplicación sencilla para el PC de juego (Windows) que instala y actualiza los addons del repo desde la release latest de GitHub, con ruta configurable, botones de actualizar por addon y actualizar todo, y exportación de los registros de errores de los addons. Diseño pendiente con el usuario.
-Decisiones: 2026-12-09. Idea del usuario; la lleva una sesión propia ("WoW addons: instalador").
+Estado: En curso
+Resumen: Aplicación sencilla para el PC de juego (Windows) que instala y actualiza los addons del repo desde la release latest de GitHub, con ruta configurable, botones de actualizar por addon y actualizar todo, y exportación de los registros de errores de los addons. C# WinForms sobre .NET Framework 4.8 en tools/AddonUpdater/, publicada en la release "instalador". Implementada la 0.1.0 en la rama instalador (compila y pasa 77 comprobaciones en Linux); falta integrar, publicar y la prueba del usuario en el PC de juego.
+Decisiones: 2026-12-09. Idea del usuario; la lleva una sesión propia ("WoW addons: instalador"). 2026-12-09. Regla 6 comprobada; WowUp no cubre actualizar por addon ni exportar errores. El usuario elige app propia, C# WinForms .NET Framework 4.8 y release aparte "instalador", y aprueba el diseño.
 Bloqueada: []
 Fecha de creación: 2026-12-09T00:00:00+01:00
-Última modificación: 2026-12-09T00:00:00+01:00
+Última modificación: 2026-12-09T11:00:00+01:00
 ---
 
 # Instalador y actualizador de addons
@@ -26,13 +26,20 @@ de juego. Una aplicación pequeña que:
 
 ## ¿Lo cubre algo existente? (regla 6)
 
-Por comprobar antes de diseñar:
+Comprobado el 2026-12-09:
 
-- **WowUp** instala addons desde releases de GitHub. Ver si funciona con
-  Forever (`_forever_`, Interface `16001`) y con un repo que publica varios
-  addons en una misma release (un `.zip` por addon).
+- **WowUp** soporta Forever con un tipo de cliente propio desde la 2.24.x
+  ([PR #1590](https://github.com/WowUp/WowUp/pull/1590)) e instala desde
+  releases de GitHub. Pero su proveedor de GitHub
+  (`github-addon-provider.ts`) da **un addon por URL de repo**: elige el primer
+  `.zip` cuyo nombre acabe en `-forever.zip`/`_camelot.zip` (o el que indique un
+  `release.json` del empaquetador de BigWigs con `flavor: forever`). Con una
+  release de un `.zip` por addon sin sufijo cogería uno cualquiera. Solo
+  funcionaría con un `.zip` conjunto de todos los addons (una entrada, todo a
+  la vez). Detecta actualizaciones porque la release se recrea (id nuevo).
 - CurseForge App: solo addons publicados en CurseForge.
-- Ninguno exporta los registros de errores propios: es lo que justifica la app.
+- Ninguno exporta los registros de errores propios ni actualiza addon a addon
+  desde una release con varios `.zip`. El usuario elige app propia.
 
 ## Restricciones
 
@@ -46,27 +53,82 @@ Por comprobar antes de diseñar:
 - Datos personales: los SavedVariables llevan el nombre de la cuenta y de los
   personajes; lo que exporte la app no se sube nunca al repo.
 - Entorno ([[Entorno y flujo de trabajo]]): el desarrollo es en Linux y el
-  juego en Windows, sin herramientas de desarrollo. El `.exe` lo tiene que
-  compilar el CI (o un compilador que funcione en Linux) y publicarse en una
-  release. Sin firma de código, Windows SmartScreen avisará la primera vez.
+  juego en Windows, sin herramientas de desarrollo. El `.exe` lo compila el CI
+  (o este Linux) y se publica en una release. Sin firma de código, Windows
+  SmartScreen avisará la primera vez.
 - El repo es público: nada de rutas personales, nombres de cuenta ni datos del
   entorno del usuario en el código, la documentación o los commits.
 
-## Ideas de partida (por decidir con el usuario)
+## Diseño
 
-- **Versiones publicadas:** hoy la release `latest` se regenera en cada push y
-  no dice la versión de cada addon. Propuesta: que el job `Publicar` de
-  `.github/workflows/ci.yml` añada un `versions.json` generado desde el
-  `## Version` de cada `.toc`, p. ej.
-  `{"RaidStyleFrames": "0.4.6", "RosterReport": "0.2.1"}`. La versión instalada
-  se lee del `.toc` en disco.
-- **Exportación de errores:** buscar en
-  `WTF\Account\*\SavedVariables\<Addon>.lua` la variable `<Addon>Errors` con el
-  formato de [[Registro de errores en los addons]] y generar un fichero de texto
-  o `.zip` para el agente. Opcional: incluir `Logs\taint.log`.
-- Tecnología: por decidir (p. ej. .NET de un solo ejecutable, que se compila
-  para Windows también desde Linux). Ubicación del código (carpeta en este repo o
-  repo aparte): por decidir.
+### Tecnología y ubicación
+
+- **C# con WinForms sobre .NET Framework 4.8**: viene con Windows 10/11, así que
+  en el PC de juego no se instala nada. El `.exe` pesa unos KB.
+- Compila en Linux con el SDK de `dotnet` y el paquete oficial
+  `Microsoft.NETFramework.ReferenceAssemblies` (probado el 2026-12-09 con
+  `dotnet` 10: un WinForms `net48` con `HttpClient` y `ZipFile` compila sin
+  avisos). El CI (Ubuntu) trae `dotnet`.
+- Descartados: .NET 8+ autocontenido (60–150 MB), Go o Rust (interfaz de
+  Windows pobre o compilación cruzada), PowerShell (política de ejecución).
+- Código en `tools/AddonUpdater/` de este repo. Sin dependencias de NuGet en
+  tiempo de ejecución.
+
+### Publicación (`ci.yml`)
+
+- Job `Publicar`: añade a la release `latest` un `versions.json` generado desde
+  el `## Version` del `.toc` de cada addon (el `<Addon>.toc` o, si no existe, el
+  primero que haya), p. ej. `{"RaidStyleFrames": "0.4.6", "RosterReport": "0.2.1"}`.
+- Job nuevo `Instalador`: compila la app en cada push y PR (falla el CI si no
+  compila). En `main`, si cambia `tools/AddonUpdater/` (o a mano), regenera la
+  release aparte `instalador` con `AddonUpdater.exe`. Esa release no la toca el
+  job `Publicar`, así que no se borra con cada publicación de addons.
+- Convención: **cada cambio de addon que llegue al juego sube `## Version`**; si
+  no, la app no ve la actualización. Avisado a las sesiones de RaidStyleFrames y
+  RosterReport.
+
+### Pantalla
+
+- Ruta del juego (por defecto
+  `C:\Program Files (x86)\World of Warcraft\_forever_`, si existe) con botón
+  "Examinar". Se guarda en `%APPDATA%\wow-addons\AddonUpdater.json`. La app
+  comprueba que la carpeta tiene `Interface\AddOns` o `WTF` antes de aceptarla.
+- Lista de addons (los de `versions.json`): nombre · versión instalada (`## Version` del `.toc` en disco) · versión
+  disponible · botón "Instalar" o "Actualizar" (desactivado si está al día).
+- Botones "Comprobar", "Actualizar todo" (solo los instalados con versión
+  distinta; no instala addons nuevos) y "Exportar errores", y una línea de
+  estado. Los textos de la interfaz van en español (excepción a la regla 5 de
+  idioma, anotada en el [[README]]).
+
+### Instalar y actualizar
+
+1. Si hay un proceso `Wow`/`WowT`/`WowB` abierto, avisa y no escribe nada (solo
+   mira la lista de procesos; no lee ni toca el juego).
+2. Descarga `releases/download/latest/<Addon>.zip` (por etiqueta, no depende de
+   qué release marca GitHub como la última) a `Interface\AddonUpdater.tmp\`
+   (misma unidad que `AddOns`, fuera de ella: el juego no la carga).
+3. Comprueba que el `.zip` solo contiene la carpeta `<Addon>/` y ninguna ruta
+   con `..` ni absoluta.
+4. Lo descomprime en temporal, renombra la carpeta instalada a una copia de
+   seguridad, mueve la nueva a `Interface\AddOns\<Addon>` y borra la copia. Si
+   algo falla, restaura la copia; una copia que quede de una ejecución
+   interrumpida se restaura en la siguiente, nunca se borra sin tener el addon
+   en su sitio.
+
+### Exportar errores
+
+- Recorre `WTF\Account\*\SavedVariables\<Addon>.lua` de los addons del repo y
+  extrae la variable `<Addon>Errors` con el formato aprobado en
+  [[Registro de errores en los addons]].
+- Se lee con un lector de tablas Lua de verdad (cadenas con escapes, claves
+  `["x"]` y `x`, números, booleanos, tablas anidadas, todo en una línea o en
+  varias), no con expresiones regulares: el juego serializa a su manera.
+- Escribe un `.txt` en el Escritorio
+  (`wow-addons-errores-AAAAMMDD-HHMM.txt`): por addon y cuenta, versión, build
+  y cada error con fechas legibles, veces, combate, mensaje y traza. La carpeta
+  de la cuenta sale como `<CUENTA>` y la ruta del juego como `<JUEGO>`.
+  Opcional (casilla): añadir `Logs\taint.log`.
+- Botón para abrir la carpeta del fichero.
 
 ## Criterios de finalización
 
@@ -74,6 +136,48 @@ Por comprobar antes de diseñar:
   exporta un registro de errores.
 - CI en verde, comprobaciones de seguridad de la bóveda en verde.
 
+## Código
+
+- `tools/AddonUpdater/`: la app. `Core/` es la lógica sin interfaz
+  (`LuaReader`, `FlatJson`, `Toc`, `GamePaths`, `AddonInstaller`,
+  `ErrorExport`, `ReleaseClient`); `MainForm.cs` la ventana; `Settings.cs` la
+  configuración. Versión de la app: `<Version>` del `.csproj`.
+- `tools/AddonUpdater.Tests/`: pruebas de `Core/` sin framework (programa de
+  consola `net8.0`), corren en Linux y en el CI.
+- Paquetes de NuGet fijados con hash en `packages.lock.json` y restaurados con
+  `--locked-mode`: solo `Microsoft.NETFramework.ReferenceAssemblies` (compilación).
+
+## Prueba en el PC de juego
+
+1. Con el juego **cerrado**, descarga `AddonUpdater.exe` de la release
+   `instalador` y ábrelo. Si Windows SmartScreen avisa: "Más información" →
+   "Ejecutar de todas formas".
+2. Si la ruta no sale sola, pulsa "Examinar…" y elige
+   `World of Warcraft\_forever_`.
+3. Mira la lista: cada addon con su versión instalada y la disponible.
+4. Pulsa "Actualizar" (o "Instalar") en un addon. Debe decir "Instalado: …" y la
+   fila pasar a "Al día".
+5. Abre el juego y pulsa "Actualizar" otra vez: debe avisar de que el juego está
+   abierto y no tocar nada.
+6. Con un addon que ya guarde su registro de errores
+   ([[Registro de errores en los addons]]), haz `/reload` en el juego, ciérralo
+   y pulsa "Exportar errores". Sale `wow-addons-errores-AAAAMMDD-HHMM.txt` en el
+   Escritorio; "Mostrar el fichero" lo señala en el Explorador.
+7. Trae ese `.txt` al PC de desarrollo (no se sube al repo) y cuenta en una
+   frase qué viste.
+
 ## Verificación
+
+- 2026-12-09, PC de desarrollo (Linux, `dotnet` 10), en `tools/`: los mismos
+  comandos que el job `Instalador` (`dotnet restore … --locked-mode`,
+  `dotnet build AddonUpdater -c Release` sin avisos con `TreatWarningsAsErrors`,
+  `dotnet run --project AddonUpdater.Tests -c Release`): **OK, 77
+  comprobaciones**. `AddonUpdater.exe` de 50 KB.
+- El script de `versions.json` del job `Publicar`, ejecutado en local sobre
+  `addons/`, da `{"ProbeAuras": "0.1.0", "RaidStyleFrames": "0.4.6",
+  "RosterReport": "0.2.1"}`. Los bloques `run` de `ci.yml` pasan `bash -n`; el
+  YAML lo valida el CI.
+- Pendiente: CI en verde tras el push, releases `latest` (con `versions.json`) e
+  `instalador` publicadas, y la prueba del usuario en el PC de juego.
 
 ## Resultado

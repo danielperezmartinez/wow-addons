@@ -171,6 +171,10 @@ lo que se haga con MCP, CLI o panel.
   - **Fugas**: gitleaks sobre todo el historial, los mensajes y el nombre de rama;
     en local, los hooks de `.githooks/`.
   - El job **Publicar** solo corre si las dos pasan.
+- También en `ci.yml`, sin ser obligatorio en la protección de `main`:
+  **Instalador** compila y prueba [[Tareas/Instalador y actualizador de addons|el
+  instalador]] (`tools/AddonUpdater`; en local, los mismos `dotnet` del job), y
+  **Publicar instalador** lo sube a la release `instalador`.
 - **Una tarea que toque un addon no pasa a `Hecha`** hasta que esas
   comprobaciones estén en verde y la lista de comprobación de [[normas]] esté
   repasada, y su sección "Verificación" lo deja escrito (qué se ejecutó y dónde).
@@ -195,8 +199,9 @@ toque `addons/`, y antes de proponer un addon nuevo se evalúa contra ellas.
   comprueba la sintaxis con `luac5.1 -p addons/*/*.lua`.
 - Las pruebas en el juego las hace el usuario, con instrucciones claras, paso a
   paso y con rutas de Windows (`World of Warcraft\<carpeta>\…`).
-- El PC de juego recibe los addons como `.zip` desde la release `latest` (solo
-  navegador). Los SavedVariables vuelven a mano y se dejan en `results/` (no se
+- El PC de juego recibe los addons como `.zip` desde la release `latest`, con
+  el navegador o con el instalador (`AddonUpdater.exe`, portátil, sin instalar
+  nada: [[Tareas/Instalador y actualizador de addons]]). Los SavedVariables vuelven a mano y se dejan en `results/` (no se
   versiona: lleva el nombre de la cuenta).
 - No se instala software del sistema sin aprobación. Para JavaScript, pnpm
   (nunca npm/npx).
@@ -227,8 +232,10 @@ toque `addons/`, y antes de proponer un addon nuevo se evalúa contra ellas.
   usuario es administrador (`enforce_admins=false`). Prohibido force-push y borrar
   `main`.
 - Al llegar a `main` un cambio en `addons/`, el job `Publicar` de `ci.yml`
-  regenera la release `latest` con un `.zip` por addon. También se puede lanzar a
-  mano (Actions → ci → Run workflow).
+  regenera la release `latest` con un `.zip` por addon y un `versions.json`. También
+  se puede lanzar a mano (Actions → ci → Run workflow).
+- **Cada cambio de un addon que llegue al juego sube su `## Version`** en el
+  `.toc`: el instalador solo ofrece actualizar cuando cambia.
 - **Verificar la publicación**: tras el push, comprobar que la ejecución de `ci`
   del commit exacto terminó en verde (`gh run list --commit <sha>`) y, si tocaba
   `addons/`, que `gh release view latest` apunta a ese commit y trae los `.zip`.
@@ -241,6 +248,8 @@ toque `addons/`, y antes de proponer un addon nuevo se evalúa contra ellas.
 ### 5. Idioma
 
 - Código, identificadores, comentarios de código y textos del `.toc`: inglés.
+- Textos de la interfaz del instalador (`tools/AddonUpdater`): español, porque
+  los lee el usuario.
 - Mensajes de commit: inglés.
 - Documentación (esta bóveda, `README.md` raíz) y comunicación con el usuario:
   español. Informes al usuario breves y en viñetas.
@@ -278,7 +287,9 @@ addons/<Addon>/      un addon por carpeta (.toc + .lua), se empaqueta tal cual
 scripts/             enlaces (link.*), copia de SavedVariables (pull-sv.*) y
                      conversores de SavedVariables (rosterreport-json.lua)
 .githooks/           hooks de gitleaks (ver Seguridad)
-.github/workflows/   ci.yml: Verificar, Fugas, Publicar
+tools/AddonUpdater/  instalador para el PC de juego (C# WinForms, .NET Framework 4.8);
+                     su lógica se prueba con tools/AddonUpdater.Tests
+.github/workflows/   ci.yml: Verificar, Fugas, Publicar, Instalador, Publicar instalador
 docs/                esta bóveda
 results/             SavedVariables copiados del juego (no se versiona)
 ```

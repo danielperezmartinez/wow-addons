@@ -23,6 +23,10 @@ explica el porqué y los escollos conocidos.
 - Antes, con `package.yml` y su filtro `paths`, el primer push de `main` no lo
   disparó (el filtro no salta al crear la rama). `ci.yml` no usa `paths`: decide
   con un diff y, si no puede calcularlo, publica.
+- Con el instalador (`AddonUpdater.exe`, release `instalador`) el usuario instala
+  y actualiza sin descomprimir a mano: lee `versions.json` de `latest` y lo compara
+  con el `## Version` del `.toc` instalado. Detalle en
+  [[Tareas/Instalador y actualizador de addons]].
 - `scripts/link.*` y `scripts/pull-sv.*` existen para jugar con un clon en la misma
   máquina, pero en la práctica **no se usan**.
 
@@ -37,6 +41,9 @@ explica el porqué y los escollos conocidos.
 ## Herramientas en el PC de desarrollo
 
 - Hay `lua5.1`, `luac5.1` y `luajit`.
+- Hay SDK de `dotnet` (10): compila el instalador (`net48`, con el paquete de
+  referencias de Microsoft) y ejecuta sus pruebas (`net8.0`, se ejecuta con el
+  runtime instalado). No hay `mono` ni `wine`: la interfaz no se puede abrir aquí.
 - No hay VS Code, `luacheck`, `stylua` ni `lua-language-server`; `python3` no tiene
   PyYAML (para validar YAML, dejar que lo haga el CI o pedir permiso para una
   herramienta).

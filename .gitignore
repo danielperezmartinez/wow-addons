@@ -4,6 +4,10 @@
 # SavedVariables copiados del juego para analizar (pueden llevar nombres de cuenta/personaje)
 results/
 
+# Compilación de tools/ (dotnet)
+tools/**/bin/
+tools/**/obj/
+
 # Herramientas
 .claude/
 .luarc.local.json
