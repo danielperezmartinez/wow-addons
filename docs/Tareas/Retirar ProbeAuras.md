@@ -1,6 +1,6 @@
 ---
 Nombre: Retirar ProbeAuras
-Estado: En curso
+Estado: Hecha
 Resumen: Cuando ya no haga falta sondear la API, borrar addons/ProbeAuras del repo y pedir al usuario que quite la carpeta de Interface\AddOns en el PC de juego.
 Decisiones: El usuario pide retirarla el 2026-12-09 (ya no la necesita); la segunda ronda se archiva.
 Bloqueada: []
@@ -26,7 +26,11 @@ no siga cargándose ni publicándose en la release.
 
 - 2026-12-09: `addons/ProbeAuras/` borrado, globales quitados de `.luarc.json`, `pull-sv.*` ya no lo
   usan por defecto, README y bóveda actualizados. `luac5.1 -p addons/*/*.lua` en verde.
-- Pendiente: push (con OK del usuario), comprobar que la release `latest` ya no trae `ProbeAuras.zip`, y que
-  el usuario borre `Interface\AddOns\ProbeAuras` en el PC de juego.
+- 2026-12-09: push de `74f3694`; `ci` en verde (todos los jobs) y la release `latest` apunta a ese commit
+  con solo `RaidStyleFrames.zip`, `RosterReport.zip` y `versions.json`.
+- 2026-12-09: el usuario ha borrado `Interface\AddOns\ProbeAuras` en el PC de juego.
 
 ## Resultado
+
+ProbeAuras retirada del repo, de la release `latest` y del PC de juego. La guía
+[[prueba-probeauras]] queda como histórico.
