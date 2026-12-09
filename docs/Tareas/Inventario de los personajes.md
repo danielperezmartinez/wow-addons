@@ -1,11 +1,11 @@
 ---
 Nombre: Inventario de los personajes
 Estado: En curso
-Resumen: Addon RosterReport. Apunta por personaje (nombre completo, clase, nivel, oro, profesiones) lo que lleva en bolsas, banco, correo y equipo, con ID, nombre esES y cantidad, para que la wiki personal del usuario ayude a repartir materiales entre personajes. SavedVariables más ventana de exportar (TSV) y un conversor a JSON en scripts/. Pendiente de la prueba en el juego.
-Decisiones: 2026-12-09. El juego no lo cubre; hay addons publicados (Alts Forever y otros), pero el usuario quiere uno propio, mínimo y con formato bajo nuestro control. Extras aprobados: oro, profesiones con nivel y equipo puesto. Formato validado por la sesión de la wiki (usa el SavedVariables mediante scripts/rosterreport-json.lua; v sube con cada cambio de formato). Publicación por push directo a main con OK por push, sin PR. Antes de publicar, el usuario cambió el nombre provisional (demasiado parecido al de otro addon) por RosterReport, con comandos /roster y /rosterreport.
+Resumen: Addon RosterReport. Apunta por personaje (nombre completo, clase, nivel, oro, profesiones, monedas y reputaciones) lo que lleva en bolsas, banco, correo y equipo, con ID, nombre esES y cantidad, para que la wiki personal del usuario ayude a repartir materiales entre personajes. SavedVariables más ventana de exportar (TSV) y un conversor a JSON en scripts/. 0.4.0 (formato v3, monedas y reputaciones) pendiente de la prueba en el juego.
+Decisiones: 2026-12-09. El juego no lo cubre; hay addons publicados (Alts Forever y otros), pero el usuario quiere uno propio, mínimo y con formato bajo nuestro control. Extras aprobados: oro, profesiones con nivel y equipo puesto. Formato validado por la sesión de la wiki (usa el SavedVariables mediante scripts/rosterreport-json.lua; v sube con cada cambio de formato). Publicación por push directo a main con OK por push, sin PR. Antes de publicar, el usuario cambió el nombre provisional (demasiado parecido al de otro addon) por RosterReport, con comandos /roster y /rosterreport. 2026-12-09: a petición de la sesión de la wiki, 0.4.0 añade monedas (sobre todo Favor de mercader, 3402) y todas las reputaciones (formato v3); solo se leen las filas que el juego lista, sin desplegar ni plegar las cabeceras del jugador.
 Bloqueada: []
 Fecha de creación: 2026-12-09T00:00:00+01:00
-Última modificación: 2026-12-09T10:00:00+01:00
+Última modificación: 2026-12-09T20:15:00+01:00
 ---
 
 # Inventario de los personajes
@@ -51,6 +51,12 @@ RosterReportDB = {
       seen = { bags = <epoch>, bank = <epoch>, mail = <epoch>, equip = <epoch>,
                mailSent = <epoch> },  -- v2
       bags = { [itemID] = cantidad }, bank = {...}, mail = {...}, equip = {...},
+      -- v3 (0.4.0); seen.currencies y seen.reputations con su fecha
+      currencies = { [currencyID] = { name = "Favor de mercader", quantity = 135,
+                                      max = <tope, si tiene>, accountWide = <true, si lo es> } },
+      reputations = { [factionID] = { name = "<facción esES>", rank = 5, rankName = "Amistoso",
+                      value = 1200, max = 6000, standing = 4200, header = "<grupo>",
+                      atWar = <true, si>, accountWide = <true, si> } },
     },
   },
   items = { [itemID] = { name = "<nombre esES>", quality = 1, classID = 7, subclassID = 5 } },
@@ -78,7 +84,21 @@ RosterReportDB = {
   `scripts/rosterreport-json.lua` lo pasa a JSON para la wiki. Alternativa: ventana
   `/roster export` con texto TSV para copiar y pegar.
 - Comandos: `/roster` (estado), `/roster export`, `/roster forget <Nombre
-  Apellido>`, `/roster debug` (sonda: bolsas, pestañas, cartas, profesiones).
+  Apellido>`, `/roster debug` (sonda: bolsas, pestañas, cartas, profesiones, monedas y
+  reputaciones).
+- Monedas y reputaciones (0.4.0, formato v3, a petición de la sesión de la wiki):
+  al entrar y con `CURRENCY_DISPLAY_UPDATE` / `UPDATE_FACTION`. Monedas con
+  `C_CurrencyInfo.GetCurrencyListSize`/`GetCurrencyListInfo` (ID de `currencyID` o del
+  enlace) y, además, `GetCurrencyInfo(3402)` (Favor de mercader) aunque su fila esté
+  oculta. Reputaciones con `C_Reputation.GetNumFactions`/`GetFactionDataByIndex`
+  (o `GetFactionInfo` si no existe): `rank` es la reacción (1 Odiado … 8 Exaltado),
+  `value`/`max` el progreso dentro del rango, `standing` el total, `rankName` el
+  texto del juego (va con el género del personaje: para cálculos, `rank`). El addon
+  **no despliega ni pliega cabeceras** (no cambia nada de la interfaz del jugador):
+  lo que quede bajo una cabecera plegada no se apunta hasta que se despliegue;
+  `/roster` y `/roster debug` cuentan las cabeceras plegadas. Una lista vacía
+  mientras había monedas guardadas no borra lo guardado (pestaña aún no lista).
+  Un personaje sin entrar con 0.4.0 no tiene las claves nuevas.
 
 ## Criterios de finalización
 
@@ -105,7 +125,11 @@ RosterReportDB = {
    Pulsa Ctrl+C, pégalo en un Bloc de notas y mira si los nombres salen en
    español. Cierra la ventana con la X o Esc.
 7. Cambia a otro personaje y repite los pasos 2 a 5.
-8. Sal al menú de personajes (o `/reload`) y copia
+8. (0.4.0) Con cada personaje: abre la ventana de monedas y la de reputación
+   (`C`, pestañas «Monedas» y «Reputación») y despliega cualquier cabecera
+   plegada; escribe `/roster debug` y apunta las líneas `C_CurrencyInfo`,
+   `currency 3402` y `reputation via …` con sus `faction`.
+9. Sal al menú de personajes (o `/reload`) y copia
    `World of Warcraft\_forever_\WTF\Account\<CUENTA>\SavedVariables\RosterReport.lua`
    al PC de desarrollo. Cuéntame en una frase qué viste y si salió algún error.
 
@@ -159,5 +183,15 @@ RosterReportDB = {
   simulación sobre los datos reales.
 - Pendiente: un buzón con adjuntos de otros jugadores o de la subasta (los leídos
   hasta ahora estaban vacíos), y la 0.2.1 en el juego.
+- 0.4.0 (2026-12-09, PC de desarrollo): `luac5.1 -p addons/*/*.lua scripts/*.lua`
+  en verde. Simulación con API falsa (fuera del repo) sobre una copia del fichero
+  real v2: migra a v3 sin tocar a los demás personajes; monedas con ID por campo y
+  por enlace, valor secreto descartado, cabecera plegada contada, lista vacía que no
+  borra lo guardado; reputaciones con `C_Reputation` y con `GetFactionInfo`
+  (Exaltado sin `max`, cabecera con reputación propia incluida, rango en femenino);
+  `/roster`, `debug`, `export` (filas `currency` y `reputation`) y el conversor a
+  JSON sin errores. Lista de [[normas]] repasada: solo lectura con la API del juego,
+  nada en combate, ningún secreto guardado, sin cambiar la interfaz del jugador.
+  Pendiente: CI y prueba en el juego (qué API existe de verdad en Forever).
 
 ## Resultado

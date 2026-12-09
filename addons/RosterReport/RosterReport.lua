@@ -1,7 +1,8 @@
 -- RosterReport: records, for each character of the account, what it keeps in its bags, bank,
--- mailbox and equipped gear, plus its class, level, gold and professions. The data is
--- saved in RosterReportDB (account-wide SavedVariables) to be read outside the game
--- (scripts/rosterreport-json.lua in the repo), or copied from the /roster export window.
+-- mailbox and equipped gear, plus its class, level, gold, professions, currencies and
+-- reputations. The data is saved in RosterReportDB (account-wide SavedVariables) to be read
+-- outside the game (scripts/rosterreport-json.lua in the repo), or copied from the /roster
+-- export window.
 --
 -- Read only: it never moves items, takes mail or acts for the player. It only reads
 -- what the game shows the player, out of combat (scans asked for in combat wait for
@@ -15,21 +16,37 @@
 --     mails to another of the account's characters are added to that character's mail
 --     right away (only own characters; other recipients are ignored, nothing is kept);
 --   * equipped gear: at login and when it changes;
---   * class, level, faction, gold and professions: at login and when they change.
+--   * class, level, faction, gold and professions: at login and when they change;
+--   * currencies (the currency tab) and reputations (the reputation tab): at login and
+--     when they change. Only the rows the game lists are read; the addon never expands or
+--     collapses the player's headers, so rows under a header the player collapsed are left
+--     out until it is expanded again (/roster debug counts them).
 -- Only totals per item and place are kept (no slots). Item names come from the item
--- link (or GetInboxItem), so they are in the client's language.
+-- link (or GetInboxItem), so they are in the client's language, as are currency,
+-- faction and rank names.
 --
 -- Data format (bump FORMAT on any change; readers check RosterReportDB.v):
---   RosterReportDB = { v = 2,
+--   RosterReportDB = { v = 3,
 --     chars = { ["First Surname"] = { class, className, level, faction, money,
 --       professions = { { name, rank, max }, ... },
 --       seen = { bags = epoch, bank = epoch, mail = epoch, equip = epoch,
---                mailSent = epoch },   -- v2: last time an own character mailed it items
---       bags = { [itemID] = count }, bank = {...}, mail = {...}, equip = {...} } },
+--                mailSent = epoch,     -- v2: last time an own character mailed it items
+--                currencies = epoch, reputations = epoch },   -- v3
+--       bags = { [itemID] = count }, bank = {...}, mail = {...}, equip = {...},
+--       -- v3; max only when the currency has a cap, accountWide only when true:
+--       currencies = { [currencyID] = { name, quantity, max, accountWide } },
+--       -- v3; rank is the standing number (1 Hated .. 4 Neutral .. 8 Exalted), value and
+--       -- max the progress inside that rank (max absent when the rank has no range),
+--       -- standing the raw total, header the group it is listed under:
+--       reputations = { [factionID] = { name, rank, rankName, value, max, standing,
+--                                       header, atWar, accountWide } } } },
 --     items = { [itemID] = { name, quality, classID, subclassID } } }
 
 local ADDON_NAME = ...
-local FORMAT = 2
+local FORMAT = 3
+-- Currencies read by ID as well, in case their row is hidden under a collapsed header:
+-- Merchant's Favor (WoW Forever, Durotar Supply and Logistics / Azeroth Commerce Authority).
+local WATCHED_CURRENCIES = { 3402 }
 local PLACES = { "bags", "bank", "mail", "equip" }
 local NAME_TRIES = 10       -- seconds to wait for the surname after login
 local FLUSH_DELAY = 0.5     -- seconds to group bursts of events into one scan
@@ -327,8 +344,150 @@ local function scanInfo()
   char.professions = (readProfessions())
 end
 
-local SCANS = { info = scanInfo, bags = scanBags, bank = scanBank, mail = scanMail, equip = scanEquip }
-local ORDER = { "info", "bags", "bank", "mail", "equip" }
+-- Rows hidden under headers the player collapsed, from the last scan (for /roster).
+local collapsedRows = { currencies = 0, reputations = 0 }
+
+local CurrencyInfo = C_CurrencyInfo
+
+-- The ID of a currency tab row: its currencyID field (11.0.0 and later) or its link.
+local function currencyRowID(index, info)
+  local id = plainNumber(info.currencyID)
+  if id then return id end
+  if CurrencyInfo.GetCurrencyListLink then
+    local ok, link = pcall(CurrencyInfo.GetCurrencyListLink, index)
+    link = ok and plainString(link) or nil
+    return link and tonumber(link:match("currency:(%d+)"))
+  end
+end
+
+local function currencyEntry(info)
+  local quantity = plainNumber(info.quantity)
+  if not quantity then return end
+  local max = plainNumber(info.maxQuantity)
+  return { name = plainString(info.name), quantity = quantity, max = (max and max > 0) and max or nil,
+    accountWide = plain(info.isAccountWide) == true or nil }
+end
+
+-- The currency tab's rows plus WATCHED_CURRENCIES. Returns nil without the API.
+local function readCurrencies()
+  if not (CurrencyInfo and CurrencyInfo.GetCurrencyListSize and CurrencyInfo.GetCurrencyListInfo) then return end
+  local list, collapsed = {}, 0
+  local ok, size = pcall(CurrencyInfo.GetCurrencyListSize)
+  size = ok and plainNumber(size) or 0
+  for i = 1, size do
+    local okInfo, info = pcall(CurrencyInfo.GetCurrencyListInfo, i)
+    if okInfo and type(info) == "table" then
+      if plain(info.isHeader) == true then
+        if plain(info.isHeaderExpanded) == false then collapsed = collapsed + 1 end
+      else
+        local id, entry = currencyRowID(i, info), currencyEntry(info)
+        if id and id > 0 and entry then list[id] = entry end
+      end
+    end
+  end
+  if CurrencyInfo.GetCurrencyInfo then
+    for _, id in ipairs(WATCHED_CURRENCIES) do
+      if not list[id] then
+        local okInfo, info = pcall(CurrencyInfo.GetCurrencyInfo, id)
+        if okInfo and type(info) == "table"
+          and (plain(info.discovered) == true or (plainNumber(info.quantity) or 0) > 0) then
+          list[id] = currencyEntry(info)
+        end
+      end
+    end
+  end
+  return list, collapsed
+end
+
+local Reputation = C_Reputation
+
+-- A reputation tab row as C_Reputation's FactionData, or built from GetFactionInfo on
+-- clients without it.
+local function factionRow(index)
+  if Reputation and Reputation.GetFactionDataByIndex then
+    local ok, data = pcall(Reputation.GetFactionDataByIndex, index)
+    if ok and type(data) == "table" then return data end
+    return
+  end
+  if not GetFactionInfo then return end
+  local ok, name, _, standingID, barMin, barMax, barValue, atWarWith, _, isHeader, isCollapsed, hasRep, _,
+    isChild, factionID = pcall(GetFactionInfo, index)
+  if not ok then return end
+  return { name = name, reaction = standingID, currentReactionThreshold = barMin,
+    nextReactionThreshold = barMax, currentStanding = barValue, atWarWith = atWarWith, isHeader = isHeader,
+    isCollapsed = isCollapsed, isHeaderWithRep = hasRep, isChild = isChild, factionID = factionID }
+end
+
+local function numFactions()
+  local count = Reputation and Reputation.GetNumFactions or GetNumFactions
+  if not count then return 0 end
+  local ok, n = pcall(count)
+  return ok and plainNumber(n) or 0
+end
+
+-- "Exalted" and so on, in the client's language and the character's gender.
+local function rankName(rank)
+  local label = "FACTION_STANDING_LABEL" .. rank
+  if GetText then
+    local ok, text = pcall(GetText, label, plainNumber(UnitSex("player")))
+    text = ok and plainString(text) or nil
+    if text then return text end
+  end
+  return plainString(_G[label])
+end
+
+-- The reputation tab's factions (headers only when they have a reputation of their own).
+-- Returns the list, the collapsed headers and the number of rows.
+local function readReputations()
+  local list, collapsed, header = {}, 0, nil
+  local rows = numFactions()
+  for i = 1, rows do
+    local data = factionRow(i)
+    if data then
+      local name = plainString(data.name)
+      local isHeader = plain(data.isHeader) == true
+      if isHeader then
+        if plain(data.isCollapsed) == true then collapsed = collapsed + 1 end
+        if plain(data.isChild) ~= true then header = name end
+      end
+      local id = plainNumber(data.factionID)
+      if id and id > 0 and name and (not isHeader or plain(data.isHeaderWithRep) == true) then
+        local rank = plainNumber(data.reaction)
+        local low, high = plainNumber(data.currentReactionThreshold), plainNumber(data.nextReactionThreshold)
+        local standing = plainNumber(data.currentStanding)
+        local entry = { name = name, rank = rank, rankName = rank and rankName(rank) or nil, standing = standing,
+          header = header ~= name and header or nil, atWar = plain(data.atWarWith) == true or nil,
+          accountWide = plain(data.isAccountWide) == true or nil }
+        if low and standing then entry.value = standing - low end
+        if low and high and high > low then entry.max = high - low end
+        list[id] = entry
+      end
+    end
+  end
+  return list, collapsed, rows
+end
+
+local function scanCurrencies()
+  local list, collapsed = readCurrencies()
+  if not list then return end
+  collapsedRows.currencies = collapsed
+  -- An empty list while some were saved: the tab is not ready yet, keep the saved copy.
+  if next(list) == nil and next(char.currencies) ~= nil then return end
+  char.currencies = list
+  char.seen.currencies = time()
+end
+
+local function scanReputations()
+  local list, collapsed, rows = readReputations()
+  if rows == 0 then return end      -- no API, or the tab is not ready yet
+  collapsedRows.reputations = collapsed
+  char.reputations = list
+  char.seen.reputations = time()
+end
+
+local SCANS = { info = scanInfo, bags = scanBags, bank = scanBank, mail = scanMail, equip = scanEquip,
+  currencies = scanCurrencies, reputations = scanReputations }
+local ORDER = { "info", "bags", "bank", "mail", "equip", "currencies", "reputations" }
 
 local function flush()
   flushPending = false
@@ -410,6 +569,8 @@ local function start(key, firstOnly)
   for _, place in ipairs(PLACES) do
     if type(c[place]) ~= "table" then c[place] = {} end
   end
+  if type(c.currencies) ~= "table" then c.currencies = {} end
+  if type(c.reputations) ~= "table" then c.reputations = {} end
   db.chars[key] = c
   char = c
   -- A copy of this character saved under its first name only (surname not ready in an
@@ -425,6 +586,7 @@ local function start(key, firstOnly)
     "MAIL_SHOW", "MAIL_INBOX_UPDATE", "MAIL_CLOSED", "MAIL_SEND_SUCCESS", "MAIL_FAILED",
     "PLAYER_EQUIPMENT_CHANGED",
     "PLAYER_LEVEL_UP", "PLAYER_MONEY", "SKILL_LINES_CHANGED", "PLAYER_REGEN_ENABLED",
+    "CURRENCY_DISPLAY_UPDATE", "UPDATE_FACTION",
     "GET_ITEM_INFO_RECEIVED", "PLAYER_LOGOUT" }) do
     pcall(frame.RegisterEvent, frame, event)
   end
@@ -432,6 +594,8 @@ local function start(key, firstOnly)
   request("info")
   request("bags")
   request("equip")
+  request("currencies")
+  request("reputations")
 end
 
 local nameTries = 0
@@ -500,6 +664,10 @@ frame:SetScript("OnEvent", function(_, event, arg1)
     request("equip")
   elseif event == "PLAYER_LEVEL_UP" or event == "PLAYER_MONEY" or event == "SKILL_LINES_CHANGED" then
     request("info")
+  elseif event == "CURRENCY_DISPLAY_UPDATE" then
+    request("currencies")
+  elseif event == "UPDATE_FACTION" then
+    request("reputations")
   elseif event == "PLAYER_REGEN_ENABLED" then
     if next(dirty) then flush() end
   elseif event == "GET_ITEM_INFO_RECEIVED" then
@@ -543,6 +711,33 @@ local function exportText()
           local item = db.items[id] or {}
           lines[#lines + 1] = table.concat({ key, c.class or "", tostring(c.level or ""), place,
             tostring(id), item.name or "", tostring(item.quality or ""), tostring(items[id]), when }, "\t")
+        end
+      end
+    end
+    -- Currencies and reputations use the same columns: the ID column holds the currency or
+    -- faction ID; for reputations "calidad" holds the rank and "cantidad" value/max.
+    for _, kind in ipairs({ "currencies", "reputations" }) do
+      local rows = c[kind]
+      local seen = c.seen and c.seen[kind]
+      if type(rows) == "table" and seen then
+        local when = date("%Y-%m-%d %H:%M", seen)
+        local function nameLess(a, b)
+          local na, nb = rows[a].name or "", rows[b].name or ""
+          if na ~= nb then return na < nb end
+          return a < b
+        end
+        for _, id in ipairs(sortedKeys(rows, nameLess)) do
+          local row = rows[id]
+          local quality, amount
+          if kind == "currencies" then
+            quality, amount = "", tostring(row.quantity or "")
+          else
+            quality = row.rankName or tostring(row.rank or "")
+            amount = tostring(row.value or "") .. (row.max and ("/" .. row.max) or "")
+          end
+          lines[#lines + 1] = table.concat({ key, c.class or "", tostring(c.level or ""),
+            kind == "currencies" and "currency" or "reputation", tostring(id), row.name or "", quality, amount,
+            when }, "\t")
         end
       end
     end
@@ -623,6 +818,12 @@ local function printStatus()
       parts[#parts + 1] = seen and ("%s %d (%s)"):format(place, countItems(c[place]), date("%d/%m %H:%M", seen))
         or (place .. " never")
     end
+    for _, kind in ipairs({ "currencies", "reputations" }) do
+      local seen = c.seen and c.seen[kind]
+      local hidden = key == charKey and collapsedRows[kind] > 0
+        and (" +%d collapsed header(s)"):format(collapsedRows[kind]) or ""
+      parts[#parts + 1] = seen and ("%s %d%s"):format(kind, countItems(c[kind]), hidden) or (kind .. " never")
+    end
     p(("%s%s, %s %s: %s"):format(key, key == charKey and " (you)" or "", tostring(c.level or "?"),
       c.className or c.class or "?", table.concat(parts, ", ")))
   end
@@ -651,6 +852,36 @@ local function printDebug()
   end
   p(("professions via %s: %s"):format(via, #names > 0 and table.concat(names, ", ") or "none"))
   p(("items known: %d, names still loading: %d"):format(countItems(db.items), countItems(waitingNames)))
+  if CurrencyInfo then
+    local ok, size = pcall(CurrencyInfo.GetCurrencyListSize or function() end)
+    local list, collapsed = readCurrencies()
+    p(("C_CurrencyInfo: list size %s, read %d, collapsed headers %s"):format(tostring(ok and size),
+      countItems(list), tostring(collapsed)))
+    for _, id in ipairs(WATCHED_CURRENCIES) do
+      local info = CurrencyInfo.GetCurrencyInfo and select(2, pcall(CurrencyInfo.GetCurrencyInfo, id))
+      if type(info) == "table" then
+        p(("  currency %d: %s, quantity %s, max %s, discovered %s, account %s"):format(id, tostring(info.name),
+          tostring(info.quantity), tostring(info.maxQuantity), tostring(info.discovered), tostring(info.isAccountWide)))
+      else
+        p(("  currency %d: %s"):format(id, tostring(info)))
+      end
+    end
+  else
+    p("C_CurrencyInfo: missing")
+  end
+  local reps, collapsed, rows = readReputations()
+  p(("reputation via %s: %d rows, %d factions read, collapsed headers %d"):format(
+    Reputation and Reputation.GetFactionDataByIndex and "C_Reputation" or (GetFactionInfo and "GetFactionInfo" or "none"),
+    rows, countItems(reps), collapsed))
+  local shown = 0
+  for _, id in ipairs(sortedKeys(reps)) do
+    local r = reps[id]
+    if shown < 3 or (r.name or ""):find("Durotar") or (r.name or ""):find("Azeroth") then
+      shown = shown + 1
+      p(("  faction %d: %s, %s (%s), %s/%s, header %s"):format(id, r.name, tostring(r.rankName), tostring(r.rank),
+        tostring(r.value), tostring(r.max), tostring(r.header)))
+    end
+  end
 end
 
 SLASH_ROSTERREPORT1 = "/roster"
@@ -738,7 +969,7 @@ local function buildMenu(_, root)
   root:CreateDivider()
   root:CreateTitle("Diagnóstico")
   commandItem(root, "Información técnica", "debug",
-    "Escribe en el chat datos de la API para revisar fallos (bolsas, banco, correo, profesiones).")
+    "Escribe en el chat datos de la API para revisar fallos (bolsas, banco, correo, profesiones, monedas, reputaciones).")
 end
 
 function RosterReport_OnAddonCompartmentClick()
