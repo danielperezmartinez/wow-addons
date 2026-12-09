@@ -78,19 +78,91 @@ loader:SetScript("OnEvent", function(self, _, name)
   _G[SV_NAME] = db
 end)
 
+-- A copyable window with the whole log (messages, counts, times and stacks), so it can
+-- be pasted elsewhere with Ctrl+C. Same idea as RosterReport's export window.
+local function stamp(t)
+  return t and date("%Y-%m-%d %H:%M:%S", t) or "?"
+end
+
+local function reportText(list)
+  local lines = {
+    ADDON .. " errors (format " .. FORMAT .. ")",
+    "version " .. tostring(db and db.version or metadata("Version"))
+      .. ", build " .. tostring(db and db.build or "?"),
+    #list .. " error(s)" .. (db and "" or " (SavedVariables not loaded yet)"),
+  }
+  for i = #list, 1, -1 do  -- newest first
+    local e = list[i]
+    lines[#lines + 1] = ""
+    lines[#lines + 1] = ("--- #%d: x%d, first %s, last %s%s ---"):format(
+      i, e.count or 1, stamp(e.first), stamp(e.last), e.combat and ", in combat" or "")
+    lines[#lines + 1] = tostring(e.message)
+    if e.stack and e.stack ~= "" then lines[#lines + 1] = tostring(e.stack) end
+  end
+  return table.concat(lines, "\n")
+end
+
+local window
+local function showWindow(list)
+  if not window then
+    local name = ADDON .. "ErrorsFrame"
+    local f = CreateFrame("Frame", name, UIParent)
+    f:SetSize(640, 420)
+    f:SetPoint("CENTER")
+    f:SetFrameStrata("DIALOG")
+    f:SetMovable(true)
+    f:EnableMouse(true)
+    f:RegisterForDrag("LeftButton")
+    f:SetScript("OnDragStart", f.StartMoving)
+    f:SetScript("OnDragStop", f.StopMovingOrSizing)
+    f:SetClampedToScreen(true)
+    local bg = f:CreateTexture(nil, "BACKGROUND")
+    bg:SetAllPoints()
+    bg:SetColorTexture(0.05, 0.05, 0.05, 0.92)
+    f.title = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    f.title:SetPoint("TOPLEFT", 12, -10)
+    local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
+    close:SetPoint("TOPRIGHT", 0, 0)
+    local scroll = CreateFrame("ScrollFrame", nil, f, "UIPanelScrollFrameTemplate")
+    scroll:SetPoint("TOPLEFT", 12, -32)
+    scroll:SetPoint("BOTTOMRIGHT", -32, 12)
+    local edit = CreateFrame("EditBox", nil, scroll)
+    edit:SetMultiLine(true)
+    edit:SetMaxLetters(0)
+    edit:SetAutoFocus(false)
+    edit:SetFontObject(ChatFontNormal)
+    edit:SetWidth(580)
+    edit:SetScript("OnEscapePressed", function() f:Hide() end)
+    -- Read only: typing puts the report back, so a stray key does not spoil the copy.
+    edit:SetScript("OnTextChanged", function(self, userInput)
+      if userInput then self:SetText(f.text or ""); self:HighlightText() end
+    end)
+    scroll:SetScrollChild(edit)
+    f.edit = edit
+    tinsert(UISpecialFrames, name)
+    window = f
+  end
+  window.text = reportText(list)
+  window.title:SetText(("%s: %d errores. Ctrl+C para copiar, Esc para cerrar."):format(ADDON, #list))
+  window:Show()
+  window.edit:SetText(window.text)
+  window.edit:SetFocus()
+  window.edit:HighlightText()
+end
+
 -- Used by the slash command of the addon: /<cmd> errors [clear|test]
 function ns.errorsCommand(arg, print)
   local list = (db and db.errors) or pending
   if arg == "clear" then
     if db then db.errors = {} else pending = {} end
     print("error log cleared")
+    if window and window:IsShown() then showWindow((db and db.errors) or pending) end
   elseif arg == "test" then
     -- A controlled, uncaught error from this addon, to check that the log works.
     C_Timer.After(0, function() error(ADDON .. ": controlled test error (/rsf errors test)") end)
     print("test error raised; check with /rsf errors")
   else
-    local last = list[#list]
-    print(#list .. " error(s) logged (saved on /reload or logout)")
-    if last then print("last (x" .. last.count .. "): " .. last.message) end
+    print(#list .. " error(s) logged (saved on /reload or logout); Ctrl+C in the window to copy")
+    showWindow(list)
   end
 end

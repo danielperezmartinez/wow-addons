@@ -1,11 +1,11 @@
 ---
 Nombre: Menús de comandos en el botón de addons
 Estado: En curso
-Resumen: La entrada de cada addon en el menú de addons del minimapa abre un menú propio, con título, secciones y separadores, que ejecuta los mismos comandos que /rsf y /roster, para no tener que recordarlos. RaidStyleFrames 0.7.0 y RosterReport 0.3.0.
-Decisiones: 2026-12-09, idea del usuario. Un menú por addon (sin código compartido entre addons). Textos de los menús en español. RosterReport pasa de abrir la ventana de exportar a abrir su menú, con "Olvidar personaje" y confirmación. Diseño aprobado por el usuario.
+Resumen: La entrada de cada addon en el menú de addons del minimapa abre un menú propio, con título, secciones y separadores, que ejecuta los mismos comandos que /rsf y /roster, para no tener que recordarlos. RaidStyleFrames 0.7.0 y RosterReport 0.3.0; en RaidStyleFrames 0.7.1 "Ver errores" abre una ventana para copiar el registro.
+Decisiones: 2026-12-09, idea del usuario. Un menú por addon (sin código compartido entre addons). Textos de los menús en español. RosterReport pasa de abrir la ventana de exportar a abrir su menú, con "Olvidar personaje" y confirmación. Diseño aprobado por el usuario. 2026-12-09: a petición del usuario, /rsf errors abre una ventana copiable con el registro completo, como la de exportar de RosterReport.
 Bloqueada: []
 Fecha de creación: 2026-12-09T00:00:00+01:00
-Última modificación: 2026-12-09T00:00:00+01:00
+Última modificación: 2026-12-09T19:30:00+01:00
 ---
 
 # Menús de comandos en el botón de addons
@@ -38,7 +38,11 @@ Comprobado por el usuario en Forever el 2026-12-09:
   RaidStyleFrames, ventana de exportar en RosterReport).
 - RaidStyleFrames: Diagnóstico (estado de los marcos, listar piezas ▸ jugador,
   mascota, objetivo, objetivo del objetivo) · Errores (ver, borrar, provocar
-  error de prueba). Nuevas entradas en el `.toc`: `IconTexture` y
+  error de prueba). Desde la 0.7.1, "Ver errores" (`/rsf errors`) abre una
+  ventana con el registro completo (versión, mensajes, veces, fechas, si fue en
+  combate y la pila), seleccionado para copiar con Ctrl+C; en el chat solo queda
+  una línea con el número de errores. La ventana es de solo lectura y se cierra
+  con Esc. Nuevas entradas en el `.toc`: `IconTexture` y
   `AddonCompartmentFunc*`.
 - RosterReport: Datos (ventana de exportar, estado de los personajes, olvidar
   personaje ▸ lista de los demás personajes, con confirmación) · Diagnóstico
@@ -60,6 +64,12 @@ Comprobado por el usuario en Forever el 2026-12-09:
   desactivada; sin datos cargados, el clic en RosterReport no hace nada.
 - Lista de comprobación de [[normas]]: repasada (2026-12-09). Solo interfaz
   propia; las opciones ejecutan los mismos comandos de siempre.
-- Pendiente: CI y prueba en el juego del usuario.
+- CI del commit `6e1706d`: todo en verde; `latest` apunta a ese commit y
+  `versions.json` da RaidStyleFrames 0.7.0 y RosterReport 0.3.0 (2026-12-09).
+- Prueba en el juego del usuario (2026-12-09): los dos menús funcionan bien.
+- 0.7.1 (ventana de errores): `luac5.1` OK y simulación local con API falsa: la
+  ventana muestra el registro, el más reciente primero (2026-12-09). Lista de
+  comprobación de [[normas]] repasada: solo interfaz propia, solo texto ya
+  guardado. Pendiente: CI y prueba en el juego.
 
 ## Resultado

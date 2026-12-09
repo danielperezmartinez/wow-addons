@@ -23,7 +23,7 @@
 -- The addon's entry in the game's addon menu by the minimap opens a menu with the
 -- /rsf commands.
 -- /rsf (or /pcc) prints a short diagnostic for in-game tests; /rsf scan <frame> lists the
--- visible pieces of a frame by name; /rsf errors [clear|test] shows the error log
+-- visible pieces of a frame by name; /rsf errors [clear|test] opens the error log in a copyable window
 -- (ErrorLog.lua).
 
 local _, ns = ...
@@ -926,7 +926,8 @@ local function buildMenu(_, root)
   commandItem(scanMenu, "Objetivo del objetivo", "scan tot", "Piezas visibles del marco del objetivo del objetivo.")
   root:CreateDivider()
   root:CreateTitle("Errores")
-  commandItem(root, "Ver errores", "errors", "Escribe en el chat los errores guardados del addon.")
+  commandItem(root, "Ver errores", "errors",
+    "Abre una ventana con los errores guardados, lista para copiar con Ctrl+C.")
   commandItem(root, "Borrar errores", "errors clear", "Vacía el registro de errores del addon.")
   commandItem(root, "Provocar error de prueba", "errors test",
     "Lanza un error controlado para comprobar que el registro funciona.")
