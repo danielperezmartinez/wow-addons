@@ -11,22 +11,25 @@
 --   * bags (backpack, bags 1-4, reagent bag, keyring): at login and when they change;
 --   * bank (character bank tabs): only while the bank is open; when it is closed the
 --     saved copy is kept as it was, since closed bank tabs can read as empty;
---   * mail (attachments in the inbox): while the mailbox is open;
+--   * mail (attachments in the inbox): while the mailbox is open. Items this character
+--     mails to another of the account's characters are added to that character's mail
+--     right away (only own characters; other recipients are ignored, nothing is kept);
 --   * equipped gear: at login and when it changes;
 --   * class, level, faction, gold and professions: at login and when they change.
 -- Only totals per item and place are kept (no slots). Item names come from the item
 -- link (or GetInboxItem), so they are in the client's language.
 --
 -- Data format (bump FORMAT on any change; readers check RosterReportDB.v):
---   RosterReportDB = { v = 1,
+--   RosterReportDB = { v = 2,
 --     chars = { ["First Surname"] = { class, className, level, faction, money,
 --       professions = { { name, rank, max }, ... },
---       seen = { bags = epoch, bank = epoch, mail = epoch, equip = epoch },
+--       seen = { bags = epoch, bank = epoch, mail = epoch, equip = epoch,
+--                mailSent = epoch },   -- v2: last time an own character mailed it items
 --       bags = { [itemID] = count }, bank = {...}, mail = {...}, equip = {...} } },
 --     items = { [itemID] = { name, quality, classID, subclassID } } }
 
 local ADDON_NAME = ...
-local FORMAT = 1
+local FORMAT = 2
 local PLACES = { "bags", "bank", "mail", "equip" }
 local NAME_TRIES = 10       -- seconds to wait for the surname after login
 local FLUSH_DELAY = 0.5     -- seconds to group bursts of events into one scan
@@ -211,6 +214,61 @@ local function scanMail()
   char.seen.mail = time()
 end
 
+-- Mail sent to another of the account's characters. The recipient is matched against the
+-- saved characters only: by full name, or by first name when exactly one matches. Mail to
+-- anyone else is ignored and nothing about it is kept.
+local function ownRecipient(recipient)
+  recipient = plainString(recipient)
+  if not recipient then return end
+  recipient = recipient:gsub("%-.*$", ""):gsub("^%s+", ""):gsub("%s+$", ""):lower()
+  local byFirst
+  for key in pairs(db.chars) do
+    if key ~= charKey then
+      local lower = key:lower()
+      if lower == recipient then return key end
+      if lower:match("^(%S+)") == recipient then
+        if byFirst then byFirst = false else byFirst = key end
+      end
+    end
+  end
+  return byFirst or nil
+end
+
+local pendingMail       -- { to = key, items = { [itemID] = count } } between SendMail and its result
+
+local function mailSending(recipient)
+  pendingMail = nil
+  local to = ownRecipient(recipient)
+  if not (to and GetSendMailItem) then return end
+  local items, any = {}, false
+  for i = 1, ATTACHMENTS_MAX_SEND or 12 do
+    local name, id, _, count, quality = GetSendMailItem(i)
+    id = itemID(id)
+    if id then
+      items[id] = (items[id] or 0) + (plainNumber(count) or 1)
+      noteItem(id, nil, plainString(name), plainNumber(quality))
+      any = true
+    end
+  end
+  if any then pendingMail = { to = to, items = items } end
+end
+
+local function mailSent()
+  local sent = pendingMail
+  pendingMail = nil
+  local c = sent and db.chars[sent.to]
+  if type(c) ~= "table" then return end
+  if type(c.mail) ~= "table" then c.mail = {} end
+  if type(c.seen) ~= "table" then c.seen = {} end
+  local kinds = 0
+  for id, count in pairs(sent.items) do
+    c.mail[id] = (c.mail[id] or 0) + count
+    kinds = kinds + 1
+  end
+  c.seen.mailSent = time()
+  p(("noted %d item(s) in %s's mail."):format(kinds, sent.to))
+end
+
 local function scanEquip()
   local totals = {}
   local first, last = INVSLOT_FIRST_EQUIPPED or 1, INVSLOT_LAST_EQUIPPED or 19
@@ -360,11 +418,13 @@ local function start(key, firstOnly)
   for _, event in ipairs({ "BAG_UPDATE", "BAG_UPDATE_DELAYED", "BAG_CONTAINER_UPDATE",
     "PLAYERBANKSLOTS_CHANGED", "BANKFRAME_OPENED", "BANKFRAME_CLOSED", "BANK_TABS_CHANGED",
     "PLAYER_INTERACTION_MANAGER_FRAME_SHOW", "PLAYER_INTERACTION_MANAGER_FRAME_HIDE",
-    "MAIL_SHOW", "MAIL_INBOX_UPDATE", "MAIL_CLOSED", "PLAYER_EQUIPMENT_CHANGED",
+    "MAIL_SHOW", "MAIL_INBOX_UPDATE", "MAIL_CLOSED", "MAIL_SEND_SUCCESS", "MAIL_FAILED",
+    "PLAYER_EQUIPMENT_CHANGED",
     "PLAYER_LEVEL_UP", "PLAYER_MONEY", "SKILL_LINES_CHANGED", "PLAYER_REGEN_ENABLED",
     "GET_ITEM_INFO_RECEIVED", "PLAYER_LOGOUT" }) do
     pcall(frame.RegisterEvent, frame, event)
   end
+  if SendMail then hooksecurefunc("SendMail", mailSending) end
   request("info")
   request("bags")
   request("equip")
@@ -427,6 +487,11 @@ frame:SetScript("OnEvent", function(_, event, arg1)
     if mailOpen then request("mail") end
   elseif event == "MAIL_CLOSED" then
     mailOpen = false
+    pendingMail = nil
+  elseif event == "MAIL_SEND_SUCCESS" then
+    mailSent()
+  elseif event == "MAIL_FAILED" then
+    pendingMail = nil
   elseif event == "PLAYER_EQUIPMENT_CHANGED" then
     request("equip")
   elseif event == "PLAYER_LEVEL_UP" or event == "PLAYER_MONEY" or event == "SKILL_LINES_CHANGED" then
@@ -465,6 +530,9 @@ local function exportText()
     for _, place in ipairs(PLACES) do
       local items = c[place]
       local seen = c.seen and c.seen[place]
+      if place == "mail" and c.seen and c.seen.mailSent and c.seen.mailSent > (seen or 0) then
+        seen = c.seen.mailSent       -- updated by mail from another own character since
+      end
       if type(items) == "table" and seen then
         local when = date("%Y-%m-%d %H:%M", seen)
         for _, id in ipairs(sortedKeys(items, itemLess)) do
@@ -521,6 +589,24 @@ local function showExport()
   exportFrame.edit:HighlightText()
 end
 
+-- The addon's entry in the game's addon menu by the minimap (## AddonCompartmentFunc in
+-- the .toc): a click opens or closes the export window.
+function RosterReport_OnAddonCompartmentClick()
+  if not db then return end
+  if exportFrame and exportFrame:IsShown() then exportFrame:Hide() else showExport() end
+end
+
+function RosterReport_OnAddonCompartmentEnter(_, button)
+  GameTooltip:SetOwner(button or UIParent, "ANCHOR_LEFT")
+  GameTooltip:SetText("RosterReport")
+  GameTooltip:AddLine("Click: export window (Ctrl+C to copy).", 1, 1, 1)
+  GameTooltip:Show()
+end
+
+function RosterReport_OnAddonCompartmentLeave()
+  GameTooltip:Hide()
+end
+
 ------------------------------------------------------------------------------------------
 -- Slash command
 ------------------------------------------------------------------------------------------
@@ -541,6 +627,9 @@ local function printStatus()
     local parts = {}
     for _, place in ipairs(PLACES) do
       local seen = c.seen and c.seen[place]
+      if place == "mail" and c.seen and c.seen.mailSent and c.seen.mailSent > (seen or 0) then
+        seen = c.seen.mailSent
+      end
       parts[#parts + 1] = seen and ("%s %d (%s)"):format(place, countItems(c[place]), date("%d/%m %H:%M", seen))
         or (place .. " never")
     end

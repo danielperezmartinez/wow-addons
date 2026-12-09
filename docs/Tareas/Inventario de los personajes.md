@@ -5,7 +5,7 @@ Resumen: Addon RosterReport. Apunta por personaje (nombre completo, clase, nivel
 Decisiones: 2026-12-09. El juego no lo cubre; hay addons publicados (Alts Forever y otros), pero el usuario quiere uno propio, mínimo y con formato bajo nuestro control. Extras aprobados: oro, profesiones con nivel y equipo puesto. Formato validado por la sesión de la wiki (usa el SavedVariables mediante scripts/rosterreport-json.lua; v sube con cada cambio de formato). Publicación por push directo a main con OK por push, sin PR. Antes de publicar, el usuario cambió el nombre provisional (demasiado parecido al de otro addon) por RosterReport, con comandos /roster y /rosterreport.
 Bloqueada: []
 Fecha de creación: 2026-12-09T00:00:00+01:00
-Última modificación: 2026-12-09T09:15:00+01:00
+Última modificación: 2026-12-09T09:30:00+01:00
 ---
 
 # Inventario de los personajes
@@ -42,13 +42,14 @@ Addon `addons/RosterReport/`, SavedVariables de cuenta `RosterReportDB`:
 
 ```lua
 RosterReportDB = {
-  v = 1,
+  v = 2,
   chars = {
     ["Nombre Apellido"] = {
       class = "PALADIN", className = "<nombre de clase esES>", level = 24,
       faction = "Horde", money = 123456,
       professions = { { name = "<profesión>", rank = 75, max = 150 } },
-      seen = { bags = <epoch>, bank = <epoch>, mail = <epoch>, equip = <epoch> },
+      seen = { bags = <epoch>, bank = <epoch>, mail = <epoch>, equip = <epoch>,
+               mailSent = <epoch> },  -- v2
       bags = { [itemID] = cantidad }, bank = {...}, mail = {...}, equip = {...},
     },
   },
@@ -64,6 +65,15 @@ RosterReportDB = {
   habilidades.
 - En combate no se lee nada; se deja para `PLAYER_REGEN_ENABLED`. Ningún valor
   secreto se guarda.
+- Correo entre personajes propios (0.2.0): al enviar algo a otro personaje de la
+  cuenta ya registrado, sus objetos se suman al correo del destinatario
+  (`seen.mailSent`, formato v2) sin esperar a que abra el buzón. Solo cuenta lo que
+  envía el jugador a sus propios personajes; los demás destinatarios se ignoran y
+  no se guarda nada de ellos. Lo que llegue de otros (jugadores, subasta) sigue
+  necesitando abrir el buzón. El banco solo cambia con el banco abierto, así que
+  basta abrirlo una vez por personaje.
+- Botón: entrada en el menú de addons del minimapa (`AddonCompartmentFunc`) que
+  abre o cierra la ventana de exportar.
 - Llegada a este PC: el SavedVariables vuelve a mano a `results/`, y
   `scripts/rosterreport-json.lua` lo pasa a JSON para la wiki. Alternativa: ventana
   `/roster export` con texto TSV para copiar y pegar.
@@ -121,7 +131,17 @@ RosterReportDB = {
 - Fallo encontrado: una ranura de equipo vacía devuelve el ID `0` y se guardaba
   como objeto sin nombre. Corregido en 0.1.1 (se descartan los ID `<= 0` y se
   limpian los ya guardados); probado con una simulación sobre los datos reales.
-- Pendiente: buzón con objetos (el del brujo se leyó, pero salió sin adjuntos),
-  ventana `/roster export`, y la 0.1.1 en el juego.
+- 2026-12-09: la ventana `/roster export` funciona en el juego; el texto copiado
+  trae los dos personajes completos con nombres en español (aún con la línea del
+  ID `0`, de antes de la 0.1.1). Push de `d2eb95e` (0.1.1): CI en verde y release
+  `latest` con el `.zip`.
+- 0.2.0 (2026-12-09, a petición del usuario): correo entre personajes propios y
+  botón en el menú de addons del minimapa. Probado con una simulación sobre los
+  datos reales: destinatario por nombre o nombre completo (sin distinguir
+  mayúsculas), un desconocido se ignora y un envío fallido no se apunta. El
+  conversor lee ficheros v1 y v2.
+- Pendiente: buzón con objetos, banco del segundo personaje, y la 0.2.0 en el
+  juego (enviar algo a otro personaje propio y pulsar el botón del menú de
+  addons).
 
 ## Resultado

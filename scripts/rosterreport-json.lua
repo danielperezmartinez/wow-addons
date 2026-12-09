@@ -7,7 +7,7 @@
 -- The saved file is only data: it is loaded as text (bytecode is refused) in an empty
 -- environment, so it can't reach any library function.
 
-local KNOWN_FORMAT = 1
+local KNOWN_FORMAT = 2   -- v1 files (no seen.mailSent) are read as well
 
 local function fail(msg, code)
   io.stderr:write("rosterreport-json: ", msg, "\n")
@@ -32,7 +32,7 @@ if not ok then fail(runErr) end
 
 local db = env.RosterReportDB
 if type(db) ~= "table" then fail("no RosterReportDB in " .. path) end
-if db.v ~= KNOWN_FORMAT then
+if type(db.v) ~= "number" or db.v < 1 or db.v > KNOWN_FORMAT then
   fail(("format v=%s, this converter knows v=%d: update the repo"):format(tostring(db.v), KNOWN_FORMAT), 2)
 end
 
