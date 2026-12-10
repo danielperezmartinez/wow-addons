@@ -354,7 +354,7 @@ local function scanInfo()
 end
 
 -- Rows hidden under headers the player collapsed, from the last scan (for /roster).
-local collapsedRows = { currencies = 0, reputations = 0, quests = 0 }
+local collapsedRows = { currencies = 0, reputations = 0 }
 
 local CurrencyInfo = C_CurrencyInfo
 
@@ -565,9 +565,11 @@ local function questObjectives(questID, index)
   return list
 end
 
--- The quests in the quest log, by ID. Returns the list, the collapsed headers and the rows.
+-- The quests in the quest log, by ID. Returns the list, the headers and the rows.
+-- C_QuestLog lists every quest, also those under a header the player collapsed (tested in
+-- Forever: all 14 headers collapsed, all 24 quests read), so nothing is left out.
 local function readQuests()
-  local list, collapsed, header = {}, 0, nil
+  local list, headers, header = {}, 0, nil
   local rows = numQuestLogEntries()
   for i = 1, rows do
     local row = questRow(i)
@@ -575,7 +577,7 @@ local function readQuests()
       local title = plainString(row.title)
       if plain(row.isHeader) == true then
         header = title
-        if plain(row.isCollapsed) == true then collapsed = collapsed + 1 end
+        headers = headers + 1
       elseif row.questID and row.questID > 0 and title and plain(row.isHidden) ~= true then
         local frequency = plainNumber(row.frequency)
         list[row.questID] = { title = title, level = plainNumber(row.level), header = header,
@@ -585,7 +587,7 @@ local function readQuests()
       end
     end
   end
-  return list, collapsed, rows
+  return list, headers, rows
 end
 
 -- Every quest this character has turned in, as a sorted list of IDs (no names: the game only
@@ -614,8 +616,7 @@ local function readQuestsDone()
 end
 
 local function scanQuests()
-  local list, collapsed, rows = readQuests()
-  collapsedRows.quests = collapsed
+  local list, _, rows = readQuests()
   -- An empty log before the game said it is ready, while some were saved: keep the saved copy.
   if rows == 0 and not questLogReady and next(char.quests) ~= nil then return end
   char.quests = list
@@ -1078,9 +1079,9 @@ local function printDebug()
     if _G[name] then apis[#apis + 1] = name end
   end
   p("quest API: " .. (#apis > 0 and table.concat(apis, ", ") or "none"))
-  local quests, questCollapsed, questRows = readQuests()
-  p(("quest log: %d rows, %d quests read, collapsed headers %d, log ready %s"):format(questRows,
-    countItems(quests), questCollapsed, tostring(questLogReady)))
+  local quests, questHeaders, questRows = readQuests()
+  p(("quest log: %d rows, %d quests read, %d headers, log ready %s"):format(questRows,
+    countItems(quests), questHeaders, tostring(questLogReady)))
   shown = 0
   for _, id in ipairs(sortedKeys(quests)) do
     if shown >= 3 then break end

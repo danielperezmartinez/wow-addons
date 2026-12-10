@@ -1,7 +1,7 @@
 ---
 Nombre: Inventario de los personajes
 Estado: En curso
-Resumen: Addon RosterReport. Apunta por personaje (nombre completo, clase, nivel, oro, profesiones, monedas, reputaciones y misiones) lo que lleva en bolsas, banco, correo y equipo, con ID, nombre esES y cantidad, para que la wiki personal del usuario ayude a repartir materiales entre personajes. SavedVariables y una ventana de exportar con lo mismo en JSON (0.5.0; antes, una tabla TSV), igual al que da el conversor de scripts/ a partir del archivo. 0.4.0 (formato v3, monedas y reputaciones) probada en el juego con un personaje; 0.5.0 pendiente de la prueba. 0.6.0 (formato v4): misiones del registro con el progreso de sus objetivos y los ID de las completadas; publicada y probada en el juego con un personaje (24 misiones y 274 completadas).
+Resumen: Addon RosterReport. Apunta por personaje (nombre completo, clase, nivel, oro, profesiones, monedas, reputaciones y misiones) lo que lleva en bolsas, banco, correo y equipo, con ID, nombre esES y cantidad, para que la wiki personal del usuario ayude a repartir materiales entre personajes. SavedVariables y una ventana de exportar con lo mismo en JSON (0.5.0; antes, una tabla TSV), igual al que da el conversor de scripts/ a partir del archivo. 0.4.0 (formato v3, monedas y reputaciones) probada en el juego con un personaje; 0.5.0 pendiente de la prueba. 0.6.0 (formato v4): misiones del registro con el progreso de sus objetivos y los ID de las completadas; publicada y probada en el juego con un personaje (24 misiones de 24 y 274 completadas). 0.6.1 quita el aviso de cabeceras plegadas en las misiones (no esconden nada).
 Decisiones: 2026-12-09. El juego no lo cubre; hay addons publicados (Alts Forever y otros), pero el usuario quiere uno propio, mínimo y con formato bajo nuestro control. Extras aprobados: oro, profesiones con nivel y equipo puesto. Formato validado por la sesión de la wiki (usa el SavedVariables mediante scripts/rosterreport-json.lua; v sube con cada cambio de formato). Publicación por push directo a main con OK por push, sin PR. Antes de publicar, el usuario cambió el nombre provisional (demasiado parecido al de otro addon) por RosterReport, con comandos /roster y /rosterreport. 2026-12-09: a petición de la sesión de la wiki, 0.4.0 añade monedas (sobre todo Favor de mercader, 3402) y todas las reputaciones (formato v3); solo se leen las filas que el juego lista, sin desplegar ni plegar las cabeceras del jugador. 2026-12-09, norma del proyecto recordada por el usuario: la ventana muestra lo mismo que el archivo, para no tener que buscarlo; 0.5.0 cambia la tabla TSV por el JSON completo. 2026-12-10, petición del usuario: 0.6.0 (formato v4) apunta las misiones del registro con el progreso de cada objetivo y las completadas solo como ID (la wiki traduce los ID a nombres por su cuenta).
 Bloqueada: []
 Fecha de creación: 2026-12-09T00:00:00+01:00
@@ -119,8 +119,9 @@ RosterReportDB = {
   Completadas con `C_QuestLog.GetAllCompletedQuestIDs` (o `GetQuestsCompleted`): el juego
   no da sus nombres. Se leen al entrar, con `QUEST_LOG_UPDATE` (registro) y
   `QUEST_TURNED_IN` (la misión entregada se apunta en el acto aunque la lista completa
-  tarde en incluirla). Como con las reputaciones, no se despliegan cabeceras del registro:
-  `/roster` y `/roster debug` cuentan las plegadas. Un registro vacío antes del primer
+  tarde en incluirla). A diferencia de monedas y reputaciones, las cabeceras plegadas no
+  esconden nada: `C_QuestLog.GetInfo` lista todas las misiones (probado en el juego), así
+  que desde la 0.6.1 no se avisa de cabeceras plegadas en las misiones. Un registro vacío antes del primer
   `QUEST_LOG_UPDATE`, o una lista de completadas vacía, no borran lo guardado.
   `objectives` y `questsDone` salen siempre como listas en el JSON.
 
@@ -256,7 +257,11 @@ RosterReportDB = {
   progreso (p. ej. `item 0/1`, `monster 0/14`). Completadas: 274 ID; al entregar una
   misión, `/roster` pasó a 275. Ningún error. Duda: las 14 cabeceras salen como
   plegadas, pero sus misiones se leen igual (14 + 24 = 38 filas), así que el aviso de
-  "cabeceras plegadas" de las misiones confunde. Pendiente: que el usuario confirme
-  que tiene 24 misiones en el registro.
+  "cabeceras plegadas" de las misiones confunde. El usuario confirmó que el registro
+  del juego marca 24/40: se leen todas, también las de cabeceras plegadas.
+- 0.6.1 (2026-12-10): fuera el aviso de cabeceras plegadas en las misiones (`/roster`
+  ya no lo muestra; `/roster debug` cuenta las cabeceras sin más). `luac5.1` en verde;
+  la simulación con API falsa da el mismo JSON en la ventana y en el conversor.
+  Lista de [[normas]] repasada (sin cambios de comportamiento). Pendiente: CI.
 
 ## Resultado

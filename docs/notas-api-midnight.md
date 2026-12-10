@@ -109,7 +109,8 @@ confirmarlo con ProbeAuras; las fuentes discrepan.
   `GetAllCompletedQuestIDs`, y también el antiguo `GetQuestLogLeaderBoard`. Con 38 filas (14 cabeceras y
   24 misiones), `GetInfo` dio las 24 misiones con título esES, nivel y zona, y los objetivos con texto,
   tipo (`item`, `event`, `monster`) y progreso. `GetAllCompletedQuestIDs` dio 274 ID y subió a 275 al
-  entregar una misión. Las 14 cabeceras dicen `isCollapsed = true` aunque sus misiones salen igual.
+  entregar una misión. Las 14 cabeceras dicen `isCollapsed = true`, pero `GetInfo` lista igualmente
+  todas las misiones: el juego marcaba 24/40, las mismas 24. Plegar zonas no esconde misiones a los addons.
 
 ## Secret values (resumen)
 
