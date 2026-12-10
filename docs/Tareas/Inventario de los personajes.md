@@ -262,6 +262,7 @@ RosterReportDB = {
 - 0.6.1 (2026-12-10): fuera el aviso de cabeceras plegadas en las misiones (`/roster`
   ya no lo muestra; `/roster debug` cuenta las cabeceras sin más). `luac5.1` en verde;
   la simulación con API falsa da el mismo JSON en la ventana y en el conversor.
-  Lista de [[normas]] repasada (sin cambios de comportamiento). Pendiente: CI.
+  Lista de [[normas]] repasada (sin cambios de comportamiento). CI de `8e83984`:
+  Verificar, Fugas y Publicar en verde; `latest` apunta a ese commit con RosterReport 0.6.1.
 
 ## Resultado
