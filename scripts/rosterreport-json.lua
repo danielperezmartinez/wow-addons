@@ -2,16 +2,16 @@
 -- Usage: lua5.1 scripts/rosterreport-json.lua results/RosterReport.lua > rosterreport.json
 --
 -- The output mirrors RosterReportDB (see the format notes at the top of
--- addons/RosterReport/RosterReport.lua): item, currency and faction IDs become string keys,
--- "professions" is always an array, and keys are sorted so that two exports can be compared
--- line by line.
+-- addons/RosterReport/RosterReport.lua): item, currency, faction and quest IDs become
+-- string keys, "professions", "objectives" and "questsDone" are always arrays, and keys
+-- are sorted so that two exports can be compared line by line.
 -- The addon's /roster export window shows this same JSON (same keys, order and values),
 -- only without indentation, so text copied from the game parses the same. Keep both
 -- encoders in step.
 -- The saved file is only data: it is loaded as text (bytecode is refused) in an empty
 -- environment, so it can't reach any library function.
 
-local KNOWN_FORMAT = 3   -- v1 (no seen.mailSent) and v2 (no currencies/reputations) files are read as well
+local KNOWN_FORMAT = 4   -- v1 (no seen.mailSent), v2 (no currencies/reputations) and v3 (no quests) files are read as well
 
 local function fail(msg, code)
   io.stderr:write("rosterreport-json: ", msg, "\n")
@@ -40,7 +40,7 @@ if type(db.v) ~= "number" or db.v < 1 or db.v > KNOWN_FORMAT then
   fail(("format v=%s, this converter knows v=%d: update the repo"):format(tostring(db.v), KNOWN_FORMAT), 2)
 end
 
-local ALWAYS_ARRAY = { professions = true }
+local ALWAYS_ARRAY = { professions = true, objectives = true, questsDone = true }
 
 local function escape(s)
   return '"' .. s:gsub('[%c"\\]', function(c)

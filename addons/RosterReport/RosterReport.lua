@@ -1,6 +1,6 @@
 -- RosterReport: records, for each character of the account, what it keeps in its bags, bank,
 -- mailbox and equipped gear, plus its class, level, gold, professions, currencies and
--- reputations. The data is saved in RosterReportDB (account-wide SavedVariables) to be read
+-- reputations, quest log and completed quests. The data is saved in RosterReportDB (account-wide SavedVariables) to be read
 -- outside the game. The /roster export window shows all of it as JSON, ready to copy, so
 -- the file does not have to be fetched; scripts/rosterreport-json.lua in the repo makes
 -- the same JSON from the saved file.
@@ -18,10 +18,11 @@
 --     right away (only own characters; other recipients are ignored, nothing is kept);
 --   * equipped gear: at login and when it changes;
 --   * class, level, faction, gold and professions: at login and when they change;
---   * currencies (the currency tab) and reputations (the reputation tab): at login and
---     when they change. Only the rows the game lists are read; the addon never expands or
+--   * currencies (the currency tab), reputations (the reputation tab) and the quest log
+--     (with each objective's progress): at login and when they change. Only the rows the game lists are read; the addon never expands or
 --     collapses the player's headers, so rows under a header the player collapsed are left
---     out until it is expanded again (/roster debug counts them).
+--     out until it is expanded again (/roster debug counts them);
+--   * completed quests (IDs only, no names): at login and when a quest is turned in.
 -- Only totals per item and place are kept (no slots). Item names come from the item
 -- link (or GetInboxItem), so they are in the client's language, as are currency,
 -- faction and rank names.
@@ -32,7 +33,8 @@
 --       professions = { { name, rank, max }, ... },
 --       seen = { bags = epoch, bank = epoch, mail = epoch, equip = epoch,
 --                mailSent = epoch,     -- v2: last time an own character mailed it items
---                currencies = epoch, reputations = epoch },   -- v3
+--                currencies = epoch, reputations = epoch,     -- v3
+--                quests = epoch, questsDone = epoch },        -- v4
 --       bags = { [itemID] = count }, bank = {...}, mail = {...}, equip = {...},
 --       -- v3; max only when the currency has a cap, accountWide only when true:
 --       currencies = { [currencyID] = { name, quantity, max, accountWide } },
@@ -40,11 +42,17 @@
 --       -- max the progress inside that rank (max absent when the rank has no range),
 --       -- standing the raw total, header the group it is listed under:
 --       reputations = { [factionID] = { name, rank, rankName, value, max, standing,
---                                       header, atWar, accountWide } } } },
+--                                       header, atWar, accountWide } },
+--       -- v4; the quest log. complete/failed/daily/weekly only when true; objectives in the
+--       -- quest's order, have/need absent when the game gives no count:
+--       quests = { [questID] = { title, level, header, complete, failed, daily, weekly,
+--                                objectives = { { text, type, have, need, done }, ... } } },
+--       -- v4; IDs of every quest turned in, sorted (the game gives no names for them):
+--       questsDone = { questID, ... } } },
 --     items = { [itemID] = { name, quality, classID, subclassID } } }
 
 local ADDON_NAME = ...
-local FORMAT = 3
+local FORMAT = 4
 -- Currencies read by ID as well, in case their row is hidden under a collapsed header:
 -- Merchant's Favor (WoW Forever, Durotar Supply and Logistics / Azeroth Commerce Authority).
 local WATCHED_CURRENCIES = { 3402 }
@@ -346,7 +354,7 @@ local function scanInfo()
 end
 
 -- Rows hidden under headers the player collapsed, from the last scan (for /roster).
-local collapsedRows = { currencies = 0, reputations = 0 }
+local collapsedRows = { currencies = 0, reputations = 0, quests = 0 }
 
 local CurrencyInfo = C_CurrencyInfo
 
@@ -486,9 +494,166 @@ local function scanReputations()
   char.seen.reputations = time()
 end
 
+local QuestLog = C_QuestLog
+-- Until the game has sent QUEST_LOG_UPDATE once, an empty quest log may just be not ready.
+local questLogReady = false
+
+local function questCall(name, ...)
+  local fn = QuestLog and QuestLog[name]
+  if not fn then return end
+  local ok, a, b = pcall(fn, ...)
+  if ok then return a, b end
+end
+
+local function numQuestLogEntries()
+  local n = questCall("GetNumQuestLogEntries")
+  if n == nil and GetNumQuestLogEntries then
+    local ok, m = pcall(GetNumQuestLogEntries)
+    n = ok and m or nil
+  end
+  return plainNumber(n) or 0
+end
+
+-- A quest log row as C_QuestLog's QuestInfo, or built from GetQuestLogTitle on clients
+-- without it. complete is true when ready to turn in, failed when failed.
+local function questRow(index)
+  if QuestLog and QuestLog.GetInfo then
+    local info = questCall("GetInfo", index)
+    if type(info) ~= "table" then return end
+    local id = plainNumber(info.questID)
+    local row = { title = info.title, level = info.level, isHeader = info.isHeader,
+      isCollapsed = info.isCollapsed, isHidden = info.isHidden, frequency = info.frequency, questID = id }
+    if id and plain(info.isHeader) ~= true then
+      row.complete = plain(questCall("IsComplete", id)) == true
+      row.failed = plain(questCall("IsFailed", id)) == true
+    end
+    return row
+  end
+  if not GetQuestLogTitle then return end
+  local ok, title, level, _, isHeader, isCollapsed, isComplete, frequency, questID = pcall(GetQuestLogTitle, index)
+  if not ok then return end
+  isComplete = plainNumber(isComplete)
+  return { title = title, level = level, isHeader = isHeader, isCollapsed = isCollapsed, frequency = frequency,
+    questID = plainNumber(questID), complete = isComplete == 1, failed = isComplete == -1 }
+end
+
+-- The quest's objectives: { text, type, have, need, done }. C_QuestLog.GetQuestObjectives,
+-- or the quest log leader boards (have/need taken from the "4/10" in the text).
+local function questObjectives(questID, index)
+  local list = {}
+  local objectives = questCall("GetQuestObjectives", questID)
+  if type(objectives) == "table" then
+    for _, o in ipairs(objectives) do
+      if type(o) == "table" then
+        list[#list + 1] = { text = plainString(o.text), type = plainString(o.type),
+          have = plainNumber(o.numFulfilled), need = plainNumber(o.numRequired), done = plain(o.finished) == true }
+      end
+    end
+    return list
+  end
+  if not (GetNumQuestLeaderBoards and GetQuestLogLeaderBoard) then return list end
+  local okN, n = pcall(GetNumQuestLeaderBoards, index)
+  for i = 1, okN and plainNumber(n) or 0 do
+    local ok, text, kind, done = pcall(GetQuestLogLeaderBoard, i, index)
+    text = ok and plainString(text) or nil
+    if text then
+      local have, need = text:match("(%d+)%s*/%s*(%d+)")
+      list[#list + 1] = { text = text, type = plainString(kind), have = tonumber(have), need = tonumber(need),
+        done = plain(done) == true or plain(done) == 1 }
+    end
+  end
+  return list
+end
+
+-- The quests in the quest log, by ID. Returns the list, the collapsed headers and the rows.
+local function readQuests()
+  local list, collapsed, header = {}, 0, nil
+  local rows = numQuestLogEntries()
+  for i = 1, rows do
+    local row = questRow(i)
+    if row then
+      local title = plainString(row.title)
+      if plain(row.isHeader) == true then
+        header = title
+        if plain(row.isCollapsed) == true then collapsed = collapsed + 1 end
+      elseif row.questID and row.questID > 0 and title and plain(row.isHidden) ~= true then
+        local frequency = plainNumber(row.frequency)
+        list[row.questID] = { title = title, level = plainNumber(row.level), header = header,
+          complete = row.complete or nil, failed = row.failed or nil,
+          daily = frequency == 1 or nil, weekly = frequency == 2 or nil,
+          objectives = questObjectives(row.questID, i) }
+      end
+    end
+  end
+  return list, collapsed, rows
+end
+
+-- Every quest this character has turned in, as a sorted list of IDs (no names: the game only
+-- knows the names of quests it has loaded). Returns nil without the API.
+local function readQuestsDone()
+  local ids, via = questCall("GetAllCompletedQuestIDs"), "C_QuestLog"
+  local list = {}
+  if type(ids) == "table" then
+    for _, id in ipairs(ids) do
+      id = plainNumber(id)
+      if id and id > 0 then list[#list + 1] = id end
+    end
+  elseif GetQuestsCompleted then
+    via = "GetQuestsCompleted"
+    local ok, set = pcall(GetQuestsCompleted)
+    if not (ok and type(set) == "table") then return end
+    for id, done in pairs(set) do
+      id = plainNumber(id)
+      if id and id > 0 and done then list[#list + 1] = id end
+    end
+  else
+    return
+  end
+  table.sort(list)
+  return list, via
+end
+
+local function scanQuests()
+  local list, collapsed, rows = readQuests()
+  collapsedRows.quests = collapsed
+  -- An empty log before the game said it is ready, while some were saved: keep the saved copy.
+  if rows == 0 and not questLogReady and next(char.quests) ~= nil then return end
+  char.quests = list
+  char.seen.quests = time()
+end
+
+local turnedIn = {}   -- quests turned in this session: kept even if the list lags behind
+
+local function scanQuestsDone()
+  local list = readQuestsDone()
+  if not list then return end
+  if #list == 0 and #char.questsDone > 0 then return end   -- not loaded yet
+  local have = {}
+  for _, id in ipairs(list) do have[id] = true end
+  for id in pairs(turnedIn) do
+    if not have[id] then list[#list + 1] = id end
+  end
+  table.sort(list)
+  char.questsDone = list
+  char.seen.questsDone = time()
+end
+
+-- QUEST_TURNED_IN: the quest is noted at once, in case the full list is not updated yet.
+local function questTurnedIn(id)
+  id = plainNumber(id)
+  if not (char and id and id > 0) then return end
+  turnedIn[id] = true
+  for _, done in ipairs(char.questsDone) do
+    if done == id then return end
+  end
+  table.insert(char.questsDone, id)
+  table.sort(char.questsDone)
+  char.seen.questsDone = time()
+end
+
 local SCANS = { info = scanInfo, bags = scanBags, bank = scanBank, mail = scanMail, equip = scanEquip,
-  currencies = scanCurrencies, reputations = scanReputations }
-local ORDER = { "info", "bags", "bank", "mail", "equip", "currencies", "reputations" }
+  currencies = scanCurrencies, reputations = scanReputations, quests = scanQuests, questsDone = scanQuestsDone }
+local ORDER = { "info", "bags", "bank", "mail", "equip", "currencies", "reputations", "quests", "questsDone" }
 
 local function flush()
   flushPending = false
@@ -572,6 +737,8 @@ local function start(key, firstOnly)
   end
   if type(c.currencies) ~= "table" then c.currencies = {} end
   if type(c.reputations) ~= "table" then c.reputations = {} end
+  if type(c.quests) ~= "table" then c.quests = {} end
+  if type(c.questsDone) ~= "table" then c.questsDone = {} end
   db.chars[key] = c
   char = c
   -- A copy of this character saved under its first name only (surname not ready in an
@@ -587,7 +754,7 @@ local function start(key, firstOnly)
     "MAIL_SHOW", "MAIL_INBOX_UPDATE", "MAIL_CLOSED", "MAIL_SEND_SUCCESS", "MAIL_FAILED",
     "PLAYER_EQUIPMENT_CHANGED",
     "PLAYER_LEVEL_UP", "PLAYER_MONEY", "SKILL_LINES_CHANGED", "PLAYER_REGEN_ENABLED",
-    "CURRENCY_DISPLAY_UPDATE", "UPDATE_FACTION",
+    "CURRENCY_DISPLAY_UPDATE", "UPDATE_FACTION", "QUEST_LOG_UPDATE", "QUEST_TURNED_IN",
     "GET_ITEM_INFO_RECEIVED", "PLAYER_LOGOUT" }) do
     pcall(frame.RegisterEvent, frame, event)
   end
@@ -597,6 +764,8 @@ local function start(key, firstOnly)
   request("equip")
   request("currencies")
   request("reputations")
+  request("quests")
+  request("questsDone")
 end
 
 local nameTries = 0
@@ -669,6 +838,13 @@ frame:SetScript("OnEvent", function(_, event, arg1)
     request("currencies")
   elseif event == "UPDATE_FACTION" then
     request("reputations")
+  elseif event == "QUEST_LOG_UPDATE" then
+    questLogReady = true
+    request("quests")
+  elseif event == "QUEST_TURNED_IN" then
+    questTurnedIn(arg1)
+    request("quests")
+    request("questsDone")
   elseif event == "PLAYER_REGEN_ENABLED" then
     if next(dirty) then flush() end
   elseif event == "GET_ITEM_INFO_RECEIVED" then
@@ -696,7 +872,7 @@ local function sortedKeys(t, less)
   return keys
 end
 
-local ALWAYS_ARRAY = { professions = true }
+local ALWAYS_ARRAY = { professions = true, objectives = true, questsDone = true }
 local JSON_ESCAPES = { ['"'] = '\\"', ["\\"] = "\\\\", ["\n"] = "\\n", ["\r"] = "\\r", ["\t"] = "\\t" }
 
 local function jsonString(s)
@@ -829,9 +1005,9 @@ local function printStatus()
       parts[#parts + 1] = seen and ("%s %d (%s)"):format(place, countItems(c[place]), date("%d/%m %H:%M", seen))
         or (place .. " never")
     end
-    for _, kind in ipairs({ "currencies", "reputations" }) do
+    for _, kind in ipairs({ "currencies", "reputations", "quests", "questsDone" }) do
       local seen = c.seen and c.seen[kind]
-      local hidden = key == charKey and collapsedRows[kind] > 0
+      local hidden = key == charKey and (collapsedRows[kind] or 0) > 0
         and (" +%d collapsed header(s)"):format(collapsedRows[kind]) or ""
       parts[#parts + 1] = seen and ("%s %d%s"):format(kind, countItems(c[kind]), hidden) or (kind .. " never")
     end
@@ -893,6 +1069,34 @@ local function printDebug()
         tostring(r.value), tostring(r.max), tostring(r.header)))
     end
   end
+  local apis = {}
+  for _, name in ipairs({ "GetNumQuestLogEntries", "GetInfo", "IsComplete", "IsFailed", "GetQuestObjectives",
+    "GetAllCompletedQuestIDs" }) do
+    if QuestLog and QuestLog[name] then apis[#apis + 1] = name end
+  end
+  for _, name in ipairs({ "GetQuestLogTitle", "GetQuestLogLeaderBoard", "GetQuestsCompleted" }) do
+    if _G[name] then apis[#apis + 1] = name end
+  end
+  p("quest API: " .. (#apis > 0 and table.concat(apis, ", ") or "none"))
+  local quests, questCollapsed, questRows = readQuests()
+  p(("quest log: %d rows, %d quests read, collapsed headers %d, log ready %s"):format(questRows,
+    countItems(quests), questCollapsed, tostring(questLogReady)))
+  shown = 0
+  for _, id in ipairs(sortedKeys(quests)) do
+    if shown >= 3 then break end
+    shown = shown + 1
+    local q = quests[id]
+    local goals = {}
+    for _, o in ipairs(q.objectives) do
+      goals[#goals + 1] = ("%s [%s %s/%s%s]"):format(tostring(o.text), tostring(o.type), tostring(o.have),
+        tostring(o.need), o.done and " done" or "")
+    end
+    p(("  quest %d: %s (%s), header %s%s%s: %s"):format(id, q.title, tostring(q.level), tostring(q.header),
+      q.complete and ", complete" or "", q.failed and ", failed" or "",
+      #goals > 0 and table.concat(goals, "; ") or "no objectives"))
+  end
+  local done, via = readQuestsDone()
+  p(("completed quests via %s: %s"):format(tostring(via or "none"), done and #done or "-"))
 end
 
 SLASH_ROSTERREPORT1 = "/roster"
@@ -980,7 +1184,7 @@ local function buildMenu(_, root)
   root:CreateDivider()
   root:CreateTitle("Diagnóstico")
   commandItem(root, "Información técnica", "debug",
-    "Escribe en el chat datos de la API para revisar fallos (bolsas, banco, correo, profesiones, monedas, reputaciones).")
+    "Escribe en el chat datos de la API para revisar fallos (bolsas, banco, correo, profesiones, monedas, reputaciones, misiones).")
 end
 
 function RosterReport_OnAddonCompartmentClick()
