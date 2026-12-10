@@ -104,6 +104,12 @@ confirmarlo con ProbeAuras; las fuentes discrepan.
 - `WOW_PROJECT_ID`: una sonda comunitaria vio `18` (`WOW_PROJECT_CAMELOT`); builds de beta daban `1`. ❓
 - Carpeta: `World of Warcraft\_forever_\` con su propio `Interface\AddOns` y `WTF` (✅ confirmado, ver arriba).
 - Hereda la API y las restricciones de combate de Midnight (secret values).
+- **Misiones** (✅ probado 2026-12-10 con RosterReport 0.6.0, fuera de combate): existen
+  `C_QuestLog.GetNumQuestLogEntries`, `GetInfo`, `IsComplete`, `IsFailed`, `GetQuestObjectives` y
+  `GetAllCompletedQuestIDs`, y también el antiguo `GetQuestLogLeaderBoard`. Con 38 filas (14 cabeceras y
+  24 misiones), `GetInfo` dio las 24 misiones con título esES, nivel y zona, y los objetivos con texto,
+  tipo (`item`, `event`, `monster`) y progreso. `GetAllCompletedQuestIDs` dio 274 ID y subió a 275 al
+  entregar una misión. Las 14 cabeceras dicen `isCollapsed = true` aunque sus misiones salen igual.
 
 ## Secret values (resumen)
 

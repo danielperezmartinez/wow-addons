@@ -1,11 +1,11 @@
 ---
 Nombre: Inventario de los personajes
 Estado: En curso
-Resumen: Addon RosterReport. Apunta por personaje (nombre completo, clase, nivel, oro, profesiones, monedas, reputaciones y misiones) lo que lleva en bolsas, banco, correo y equipo, con ID, nombre esES y cantidad, para que la wiki personal del usuario ayude a repartir materiales entre personajes. SavedVariables y una ventana de exportar con lo mismo en JSON (0.5.0; antes, una tabla TSV), igual al que da el conversor de scripts/ a partir del archivo. 0.4.0 (formato v3, monedas y reputaciones) probada en el juego con un personaje; 0.5.0 pendiente de la prueba. 0.6.0 (formato v4): misiones del registro con el progreso de sus objetivos y los ID de las completadas; publicada, pendiente de la prueba en el juego.
+Resumen: Addon RosterReport. Apunta por personaje (nombre completo, clase, nivel, oro, profesiones, monedas, reputaciones y misiones) lo que lleva en bolsas, banco, correo y equipo, con ID, nombre esES y cantidad, para que la wiki personal del usuario ayude a repartir materiales entre personajes. SavedVariables y una ventana de exportar con lo mismo en JSON (0.5.0; antes, una tabla TSV), igual al que da el conversor de scripts/ a partir del archivo. 0.4.0 (formato v3, monedas y reputaciones) probada en el juego con un personaje; 0.5.0 pendiente de la prueba. 0.6.0 (formato v4): misiones del registro con el progreso de sus objetivos y los ID de las completadas; publicada y probada en el juego con un personaje (24 misiones y 274 completadas).
 Decisiones: 2026-12-09. El juego no lo cubre; hay addons publicados (Alts Forever y otros), pero el usuario quiere uno propio, mínimo y con formato bajo nuestro control. Extras aprobados: oro, profesiones con nivel y equipo puesto. Formato validado por la sesión de la wiki (usa el SavedVariables mediante scripts/rosterreport-json.lua; v sube con cada cambio de formato). Publicación por push directo a main con OK por push, sin PR. Antes de publicar, el usuario cambió el nombre provisional (demasiado parecido al de otro addon) por RosterReport, con comandos /roster y /rosterreport. 2026-12-09: a petición de la sesión de la wiki, 0.4.0 añade monedas (sobre todo Favor de mercader, 3402) y todas las reputaciones (formato v3); solo se leen las filas que el juego lista, sin desplegar ni plegar las cabeceras del jugador. 2026-12-09, norma del proyecto recordada por el usuario: la ventana muestra lo mismo que el archivo, para no tener que buscarlo; 0.5.0 cambia la tabla TSV por el JSON completo. 2026-12-10, petición del usuario: 0.6.0 (formato v4) apunta las misiones del registro con el progreso de cada objetivo y las completadas solo como ID (la wiki traduce los ID a nombres por su cuenta).
 Bloqueada: []
 Fecha de creación: 2026-12-09T00:00:00+01:00
-Última modificación: 2026-12-10T12:00:00+01:00
+Última modificación: 2026-12-10T13:30:00+01:00
 ---
 
 # Inventario de los personajes
@@ -248,6 +248,15 @@ RosterReportDB = {
   API del juego, nada en combate, ningún secreto guardado, sin desplegar cabeceras,
   `QUEST_LOG_UPDATE` agrupado con el temporizador de 0,5 s (sin trabajo por fotograma).
   CI de `6efe3ef`: Verificar, Fugas y Publicar en verde; `latest` apunta a ese commit
-  con RosterReport 0.6.0. Pendiente: prueba en el juego.
+  con RosterReport 0.6.0.
+- 2026-12-10, prueba del usuario con 0.6.0 (un personaje de nivel 30 y tantos;
+  `/roster debug` en captura, guardada en `results/capturas/`): existen todas las
+  funciones de `C_QuestLog` que usa el addon, así que no hace falta el camino antiguo.
+  Registro: 38 filas, 24 misiones leídas con título esES, nivel, zona y objetivos con
+  progreso (p. ej. `item 0/1`, `monster 0/14`). Completadas: 274 ID; al entregar una
+  misión, `/roster` pasó a 275. Ningún error. Duda: las 14 cabeceras salen como
+  plegadas, pero sus misiones se leen igual (14 + 24 = 38 filas), así que el aviso de
+  "cabeceras plegadas" de las misiones confunde. Pendiente: que el usuario confirme
+  que tiene 24 misiones en el registro.
 
 ## Resultado
