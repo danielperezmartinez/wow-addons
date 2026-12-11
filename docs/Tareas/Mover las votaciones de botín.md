@@ -1,11 +1,11 @@
 ---
 Nombre: Mover las votaciones de botín
 Estado: En curso
-Resumen: Addon LootRollAnchor - deja elegir dónde salen en pantalla los recuadros de votación de botín del juego (Necesidad, Codicia, Pasar), que siempre salen abajo en el centro y tapan la interfaz. Solo cambia su posición - se vota en los recuadros del juego igual que siempre. 0.1.0 escrita y probada en simulación local; pendiente CI y prueba en el juego.
+Resumen: Addon LootRollAnchor - deja elegir dónde salen en pantalla los recuadros de votación de botín del juego (Necesidad, Codicia, Pasar), que siempre salen abajo en el centro y tapan la interfaz. Solo cambia su posición - se vota en los recuadros del juego igual que siempre. 0.1.0 publicada (CI en verde); pendiente la prueba en el juego.
 Decisiones: 2026-12-11. El usuario descarta un addon propio de historial de votaciones - la ventana nativa de /loot de Forever ya muestra lo que eligió cada uno (la idea queda aparcada por si esa ventana no le convence). Pide en cambio poder mover los recuadros de votación y aprueba un addon pequeño, con recuadro de muestra para colocarlo, apilado hacia arriba o abajo y menú en el botón de addons.
 Bloqueada: []
 Fecha de creación: 2026-12-11T09:00:00+01:00
-Última modificación: 2026-12-11T09:10:00+01:00
+Última modificación: 2026-12-11T09:15:00+01:00
 ---
 
 # Mover las votaciones de botín
@@ -80,6 +80,8 @@ No.
   valores secretos; no vota ni pulsa nada, solo cambia posiciones; sin mensajes
   ni trabajo por fotograma (solo actúa cuando el juego recoloca las votaciones);
   SavedVariables mínimos, sin datos de otros jugadores.
-- Pendiente: CI y prueba en el juego.
+- CI del commit `8aac904`: Verificar, Fugas y Publicar en verde; `latest` apunta
+  a ese commit y `versions.json` da LootRollAnchor 0.1.0 (2026-12-11).
+- Pendiente: prueba en el juego.
 
 ## Resultado
