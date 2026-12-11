@@ -22,7 +22,14 @@
     "RaidStyleFrames_OnAddonCompartmentEnter",
     "RaidStyleFrames_OnAddonCompartmentLeave",
     "SLASH_ROSTERREPORT1",
-    "SLASH_ROSTERREPORT2"
+    "SLASH_ROSTERREPORT2",
+    "LootRollAnchorDB",
+    "LootRollAnchorFrame",
+    "LootRollAnchor_OnAddonCompartmentClick",
+    "LootRollAnchor_OnAddonCompartmentEnter",
+    "LootRollAnchor_OnAddonCompartmentLeave",
+    "SLASH_LOOTROLLANCHOR1",
+    "SLASH_LOOTROLLANCHOR2"
   ],
   "diagnostics.disable": ["lowercase-global"]
 }

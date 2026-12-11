@@ -1,0 +1,85 @@
+---
+Nombre: Mover las votaciones de botín
+Estado: En curso
+Resumen: Addon LootRollAnchor - deja elegir dónde salen en pantalla los recuadros de votación de botín del juego (Necesidad, Codicia, Pasar), que siempre salen abajo en el centro y tapan la interfaz. Solo cambia su posición - se vota en los recuadros del juego igual que siempre. 0.1.0 escrita y probada en simulación local; pendiente CI y prueba en el juego.
+Decisiones: 2026-12-11. El usuario descarta un addon propio de historial de votaciones - la ventana nativa de /loot de Forever ya muestra lo que eligió cada uno (la idea queda aparcada por si esa ventana no le convence). Pide en cambio poder mover los recuadros de votación y aprueba un addon pequeño, con recuadro de muestra para colocarlo, apilado hacia arriba o abajo y menú en el botón de addons.
+Bloqueada: []
+Fecha de creación: 2026-12-11T09:00:00+01:00
+Última modificación: 2026-12-11T09:10:00+01:00
+---
+
+# Mover las votaciones de botín
+
+## Objetivo
+
+Cuando cae botín en grupo, los recuadros para votar (Necesidad, Codicia,
+Pasar) salen abajo en el centro y tapan partes de la interfaz. El usuario
+quiere elegir dónde salen.
+
+## ¿Lo cubre el juego?
+
+No.
+
+- **Modo edición**: el usuario lo ha revisado en Forever (2026-12-11, y antes
+  por su cuenta) y no hay ningún marco de botín ni de votaciones.
+- **Código de la interfaz** (Gethe/wow-ui-source, rama `live`,
+  `Blizzard_UIPanels_Game/Mainline/GroupLootFrame.lua` y `.xml`):
+  `GroupLootContainer` hereda de `BottomManagedFrameTemplate`, es decir, lo
+  coloca el gestor de marcos de la parte inferior (`layoutIndex` 3), no el Modo
+  edición. `GroupLootContainer_Update` apila los recuadros
+  (`GroupLootFrame1..4`, y los de tirada extra) con
+  `SetPoint("CENTER", contenedor, "BOTTOM", 0, 100 * (i - 0.5))`.
+- **Internet**: hay addons publicados solo para esto, en retail
+  ([LootRollMover](https://www.curseforge.com/wow/addons/lootrollmover),
+  [Loot Anchor](https://www.curseforge.com/wow/addons/loot-anchor)) y en Forever
+  ([Forever Loot Roll Mover](https://www.curseforge.com/wow/addons/foreverlootrollmover)).
+  Técnica habitual: un ancla movible y volver a colocar los recuadros cada vez
+  que aparece una votación. Alguno saca el contenedor del gestor inferior; aquí
+  no se hace (ver Diseño).
+- Relacionado: para ver qué votó cada uno, Forever ya tiene la ventana `/loot`
+  (comprobado por el usuario el 2026-12-11), así que no se hace addon para eso.
+
+## Diseño
+
+- `addons/LootRollAnchor`, independiente. Comandos `/lootmove` y
+  `/lootrollanchor`; menú en el botón de addons del minimapa (textos en
+  español), como [[Menús de comandos en el botón de addons]].
+- **Cómo mueve los recuadros**: `hooksecurefunc("GroupLootContainer_Update", …)`
+  y, tras la colocación del juego, vuelve a anclar cada recuadro visible a un
+  marco propio, en el mismo orden y separación (100). No toca
+  `GroupLootContainer` ni el gestor inferior, ni llama a funciones de Blizzard:
+  así no ensucia (*taint*) la colocación del juego, que también mueve marcos
+  protegidos. Los recuadros de votación no son protegidos.
+- **Sin colocar, no cambia nada**: mientras no haya posición guardada, las
+  votaciones salen donde siempre. "Volver a la posición del juego" (`reset`)
+  borra la posición.
+- **Colocar**: `/lootmove` muestra un recuadro de muestra (colores del tema del
+  instalador) y un hueco tenue donde iría la siguiente votación; se arrastra y
+  se bloquea con clic derecho o repitiendo `/lootmove`. `up`/`down`: hacia
+  dónde se apilan las siguientes. `status`: diagnóstico en el chat.
+- Con la interfaz de mando (gamepad) no hace nada: el juego usa otra ventana.
+- SavedVariables `LootRollAnchorDB`: solo posición y sentido de apilado.
+
+## Criterios de finalización
+
+- En una mazmorra en grupo, las votaciones salen donde el usuario colocó el
+  recuadro, también con dos o más a la vez, y se vota en ellas con normalidad,
+  sin errores de Lua ni avisos de acción bloqueada, también en combate.
+- `reset` las devuelve abajo en el centro.
+- CI en verde y lista de comprobación de [[normas]] repasada.
+
+## Verificación
+
+- `luac5.1 -p addons/*/*.lua`: OK (2026-12-11).
+- Simulación local con API falsa (fuera del repo): sin posición no cambia la
+  colocación del juego; al arrastrar se guarda la posición; dos y tres
+  votaciones se apilan hacia arriba y hacia abajo desde el ancla; una votación
+  nueva se vuelve a colocar por el gancho; `reset` las devuelve al contenedor;
+  el menú se construye (2026-12-11).
+- Lista de comprobación de [[normas]] repasada: solo API del juego; no lee
+  valores secretos; no vota ni pulsa nada, solo cambia posiciones; sin mensajes
+  ni trabajo por fotograma (solo actúa cuando el juego recoloca las votaciones);
+  SavedVariables mínimos, sin datos de otros jugadores.
+- Pendiente: CI y prueba en el juego.
+
+## Resultado
