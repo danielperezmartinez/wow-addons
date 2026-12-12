@@ -1,11 +1,11 @@
 ---
 Nombre: Addons externos en el instalador
 Estado: En curso
-Resumen: El instalador (tools/addon-updater 0.3.0) instala y actualiza también addons de otros autores desde CurseForge, en una sección aparte ("Addons externos"). "Actualizar todo" no los toca; su botón pregunta antes de instalar y dice si esa versión está revisada en el repo. Primer externo - Forever MogIt (sk0lu), 1.3.3 auditada y limpia. Hecho en local con pruebas en verde; falta el push (con OK del usuario), la publicación del instalador y la prueba en el PC de juego.
+Resumen: El instalador (tools/addon-updater 0.3.0) instala y actualiza también addons de otros autores desde CurseForge, en una sección aparte ("Addons externos"). "Actualizar todo" no los toca; su botón pregunta antes de instalar y dice si esa versión está revisada en el repo. Primer externo - Forever MogIt (sk0lu), 1.3.3 auditada y limpia. 0.3.0 publicada (CI en verde); falta la prueba en el PC de juego.
 Decisiones: 2026-12-12. El usuario pide addons externos en el instalador - categoría aparte con separador, "Actualizar todo" solo para los nuestros y sin preguntar como hasta ahora, y el botón de cada externo pregunta antes de instalar para poder revisar la versión nueva. Antes, auditoría de Forever MogIt 1.3.3 - limpia. La lista de externos va fija en el código del instalador (añadir uno exige revisarlo y publicar instalador). La pregunta sale también al instalar por primera vez, no solo al actualizar.
 Bloqueada: []
 Fecha de creación: 2026-12-12T11:10:00+01:00
-Última modificación: 2026-12-12T11:10:00+01:00
+Última modificación: 2026-12-12T11:40:00+01:00
 ---
 
 # Addons externos en el instalador
@@ -125,8 +125,11 @@ pasan por [[normas]] como código nuestro, pero sí se auditan antes de añadirl
 - `cargo test --test live_release external -- --ignored`: CurseForge responde
   (última 1.3.3), la descarga del fichero revisado coincide con su SHA-256 y se
   instala en una carpeta de juego falsa con la versión 1.3.3.
-- Pendiente: compilación para Windows (job Instalador del CI), publicación y
-  prueba en el PC de juego. Con esta versión se prueba también la
+- 2026-12-12, push de `7711d7c` a `main`: CI entero en verde (Verificar,
+  Fugas, Instalador, Publicar y Publicar instalador). La release `instalador`
+  apunta a ese commit con `AddonUpdater-Setup.exe` (5,2 MB) y `app.json`
+  (0.3.0).
+- Pendiente: prueba en el PC de juego. Con esta versión se prueba también la
   actualización automática pendiente de
   [[Instalador en Rust con aspecto de Forever]] (0.2.0 → 0.3.0).
 
