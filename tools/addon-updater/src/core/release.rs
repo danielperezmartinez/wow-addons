@@ -15,6 +15,7 @@ use serde::Deserialize;
 use sha2::{Digest, Sha256};
 
 use super::error::{Error, Result};
+use super::external::{self, ExternalAddon, ExternalRelease};
 use super::versions;
 
 pub const REPOSITORY: &str = "https://github.com/danielperezmartinez/wow-addons";
@@ -102,6 +103,19 @@ impl Client {
         verify_sha256(destination, &app.sha256, &app.setup)
     }
 
+    /// The newest stable file of an external addon on CurseForge.
+    pub fn latest_external(&self, addon: &ExternalAddon) -> Result<ExternalRelease> {
+        let bytes = self.get_bytes(&addon.files_url(), &format!("la lista de versiones de {}", addon.title))?;
+        external::latest_from_json(addon, &String::from_utf8_lossy(&bytes))
+    }
+
+    /// Downloads one CurseForge file of an external addon to `destination` and
+    /// checks it (see `verify_external`).
+    pub fn download_external(&self, addon: &ExternalAddon, file: &ExternalRelease, destination: &Path) -> Result<()> {
+        self.download(&addon.download_url(file.file_id), &file.file_name, destination)?;
+        verify_external(addon, file, destination)
+    }
+
     fn call(&self, url: &str, what: &str) -> Result<ureq::http::Response<ureq::Body>> {
         // Never reuse a cached copy: the releases are replaced in place.
         let response = self
@@ -163,6 +177,24 @@ pub fn verify_sha256(path: &Path, expected_hex: &str, what: &str) -> Result<()> 
     }
     let _ = fs::remove_file(path);
     Err(Error::Checksum { file: what.to_string() })
+}
+
+/// A downloaded external file must have the size CurseForge announced and, if
+/// it is a version reviewed in the repo, that review's SHA-256. Otherwise the
+/// file is deleted.
+pub fn verify_external(addon: &ExternalAddon, file: &ExternalRelease, path: &Path) -> Result<()> {
+    let size = fs::metadata(path)?.len();
+    if file.size > 0 && size != file.size {
+        let _ = fs::remove_file(path);
+        return Err(Error::InvalidData(format!(
+            "{} no tiene el tamaño que anuncia CurseForge ({size} frente a {} bytes): se ha borrado la descarga",
+            file.file_name, file.size
+        )));
+    }
+    match addon.reviewed_file(file.file_id) {
+        Some(reviewed) => verify_sha256(path, reviewed.sha256, &file.file_name),
+        None => Ok(()),
+    }
 }
 
 /// Dotted numeric version ("0.2.0", optional leading 'v'), or `None`.
@@ -275,6 +307,33 @@ mod tests {
         assert!(!file.exists(), "deleted on mismatch");
         assert!(err.to_string().starts_with("setup.exe no coincide"));
         assert!(matches!(verify_sha256(&file, &wrong, "setup.exe"), Err(Error::Io(_))), "missing file");
+    }
+
+    #[test]
+    fn external_check() {
+        let tmp = TempDir::new();
+        let path = tmp.path().join("x.zip");
+        let addon = ExternalAddon {
+            name: "Demo",
+            title: "Demo",
+            author: "someone",
+            project_id: 1,
+            file_prefix: "Demo-v",
+            reviewed: &[external::Reviewed { version: "1.0", file_id: 7, sha256: HELLO_SHA }],
+        };
+        let file = |id: u64, size: u64| ExternalRelease { file_id: id, file_name: "Demo-v1.0.zip".into(), version: "1.0".into(), size };
+
+        fs::write(&path, "hello").unwrap();
+        verify_external(&addon, &file(7, 5), &path).unwrap();
+        verify_external(&addon, &file(8, 0), &path).unwrap();
+        assert!(path.is_file(), "reviewed file kept, not reviewed one accepted");
+
+        assert!(matches!(verify_external(&addon, &file(8, 6), &path), Err(Error::InvalidData(_))), "size");
+        assert!(!path.exists(), "deleted on wrong size");
+
+        fs::write(&path, "hellO").unwrap();
+        assert!(matches!(verify_external(&addon, &file(7, 5), &path), Err(Error::Checksum { .. })), "reviewed file changed");
+        assert!(!path.exists(), "deleted on wrong hash");
     }
 
     #[test]

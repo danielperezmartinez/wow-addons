@@ -1,4 +1,5 @@
-//! AddonUpdater: installs and updates the wow-addons addons on the game PC.
+//! AddonUpdater: installs and updates the wow-addons addons on the game PC, and
+//! a few addons by other authors (core::external), each update asked first.
 //!
 //! It only touches files: Interface\AddOns (never while the game is running) and
 //! the SavedVariables the game has already written. See docs/normas.md.
@@ -10,6 +11,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use addon_updater::chrome;
+use addon_updater::core::external::{self, EXTERNAL_ADDONS, ExternalAddon, ExternalRelease};
 use addon_updater::core::{Error, error_export, game_paths, installer, release, toc};
 use addon_updater::settings::Settings;
 use addon_updater::system;
@@ -31,6 +33,22 @@ struct State {
     available: Option<BTreeMap<String, String>>,
     last_export: Option<PathBuf>,
     app_release: Option<release::AppRelease>,
+    /// Latest CurseForge file of each external addon (empty until checked).
+    externals: BTreeMap<&'static str, Result<ExternalRelease, String>>,
+    /// External addon whose install question is on screen.
+    pending_external: Option<&'static str>,
+}
+
+/// One addon to install: ours from the release, or an external one from CurseForge.
+struct Job {
+    name: String,
+    external: Option<(&'static ExternalAddon, ExternalRelease)>,
+}
+
+impl Job {
+    fn ours(name: String) -> Job {
+        Job { name, external: None }
+    }
 }
 
 #[derive(Clone)]
@@ -89,12 +107,6 @@ fn wire_chrome(ui: &MainWindow) {
     ui.on_close_window(|| {
         let _ = slint::quit_event_loop();
     });
-    let w = ui.as_weak();
-    ui.on_dialog_closed(move || {
-        if let Some(ui) = w.upgrade() {
-            ui.set_dialog_text(SharedString::new());
-        }
-    });
     ui.on_open_repo(|| system::open_url(release::REPOSITORY));
 }
 
@@ -104,11 +116,28 @@ fn wire_actions(ui: &MainWindow, app: &App) {
     let a = app.clone();
     ui.on_check(move || a.check());
     let a = app.clone();
-    ui.on_install(move |name| a.install(vec![name.to_string()]));
+    ui.on_install(move |name| a.install(vec![Job::ours(name.to_string())]));
     let a = app.clone();
+    // Only ours: external addons are updated one by one, after a question.
     ui.on_update_all(move || {
-        let names = a.outdated_installed();
-        a.install(names);
+        let jobs = a.outdated_installed().into_iter().map(Job::ours).collect();
+        a.install(jobs);
+    });
+    let a = app.clone();
+    ui.on_install_external(move |name| a.ask_external(&name));
+    let a = app.clone();
+    ui.on_dialog_accepted(move || a.confirm_external());
+    let a = app.clone();
+    ui.on_dialog_closed(move || {
+        a.state.lock().unwrap().pending_external = None;
+        a.close_dialog();
+    });
+    let a = app.clone();
+    ui.on_dialog_link_clicked(move || {
+        let pending = a.state.lock().unwrap().pending_external;
+        if let Some(addon) = pending.and_then(external::find) {
+            system::open_url(&addon.page_url());
+        }
     });
     let a = app.clone();
     ui.on_export_errors(move || a.export());
@@ -148,7 +177,17 @@ impl App {
             ui.set_dialog_title(title.into());
             ui.set_dialog_text(text.into());
             ui.set_dialog_error(error);
+            ui.set_dialog_accept(SharedString::new());
+            ui.set_dialog_link(SharedString::new());
         });
+    }
+
+    fn close_dialog(&self) {
+        if let Some(ui) = self.ui.upgrade() {
+            ui.set_dialog_text(SharedString::new());
+            ui.set_dialog_accept(SharedString::new());
+            ui.set_dialog_link(SharedString::new());
+        }
     }
 
     fn save_settings(&self) {
@@ -212,8 +251,13 @@ impl App {
         let app = self.clone();
         std::thread::spawn(move || {
             let result = app.client.versions();
+            let externals: BTreeMap<_, _> = EXTERNAL_ADDONS
+                .iter()
+                .map(|addon| (addon.name, app.client.latest_external(addon).map_err(|e| e.to_string())))
+                .collect();
             app.on_ui(move |ui, app| {
-                match result {
+                app.state.lock().unwrap().externals = externals;
+                let (mut text, error) = match result {
                     Ok(versions) => {
                         app.state.lock().unwrap().available = Some(versions);
                         app.fill_rows();
@@ -227,15 +271,16 @@ impl App {
                         } else {
                             format!("{pending} addons con versión nueva.")
                         };
-                        ui.set_status(text.into());
-                        ui.set_status_is_error(false);
+                        (text, false)
                     }
                     Err(e) => {
                         app.fill_rows();
-                        ui.set_status(format!("No se pudo comprobar: {e}").into());
-                        ui.set_status_is_error(true);
+                        (format!("No se pudo comprobar: {e}"), true)
                     }
-                }
+                };
+                text.push_str(&app.externals_summary());
+                ui.set_status(text.into());
+                ui.set_status_is_error(error);
                 ui.set_busy(false);
             });
         });
@@ -250,6 +295,102 @@ impl App {
         };
         let rows = available.map(|a| rows_for(game.as_deref(), &a)).unwrap_or_default();
         ui.set_addons(ModelRc::new(VecModel::from(rows)));
+        ui.set_externals(ModelRc::new(VecModel::from(self.external_rows())));
+    }
+
+    fn external_rows(&self) -> Vec<AddonItem> {
+        let st = self.state.lock().unwrap();
+        external_rows_for(st.settings.game_path.as_deref(), &st.externals)
+    }
+
+    /// What the status line adds about the external addons ("" if nothing).
+    fn externals_summary(&self) -> String {
+        let failed: Vec<&str> = {
+            let st = self.state.lock().unwrap();
+            EXTERNAL_ADDONS
+                .iter()
+                .filter(|a| st.externals.get(a.name).is_some_and(|r| r.is_err()))
+                .map(|a| a.title)
+                .collect()
+        };
+        let pending = self.external_rows().iter().filter(|r| r.action == ACTION_UPDATE).count();
+        let mut text = String::new();
+        if pending == 1 {
+            text.push_str(" 1 addon externo con versión nueva: revísala antes de actualizar.");
+        } else if pending > 1 {
+            text.push_str(&format!(" {pending} addons externos con versión nueva: revísalas antes de actualizar."));
+        }
+        if !failed.is_empty() {
+            text.push_str(&format!(" No se pudo consultar CurseForge para {}.", failed.join(", ")));
+        }
+        text
+    }
+
+    /// Shows the question before installing an external addon: who made it,
+    /// which file, and whether that version was reviewed in the repo.
+    fn ask_external(&self, name: &str) {
+        let Some(ui) = self.ui.upgrade() else { return };
+        if ui.get_busy() {
+            return;
+        }
+        let Some(addon) = external::find(name) else { return };
+        let Some(game) = self.game_dir() else {
+            self.status(NO_FOLDER, false);
+            return;
+        };
+        let latest = self.state.lock().unwrap().externals.get(addon.name).cloned();
+        let file = match latest {
+            Some(Ok(file)) => file,
+            Some(Err(e)) => {
+                self.status(format!("No se pudo consultar CurseForge para {}: {e}", addon.title), true);
+                return;
+            }
+            None => {
+                self.status("Pulsa Comprobar primero.", false);
+                return;
+            }
+        };
+        let installed = toc::read_installed_version(&game_paths::add_ons_dir(&game).join(addon.name), addon.name)
+            .ok()
+            .flatten();
+        let verb = if installed.is_some() || game_paths::add_ons_dir(&game).join(addon.name).is_dir() {
+            ACTION_UPDATE
+        } else {
+            ACTION_INSTALL
+        };
+        let review = match (addon.reviewed_file(file.file_id), addon.last_reviewed()) {
+            (Some(_), _) => "Esta versión es la que se revisó en el repo.".to_string(),
+            (None, Some(last)) => format!(
+                "Esta versión NO está revisada en el repo (la última revisada es la {}). Antes de instalarla, mira en su página qué cambia y si trae algo sospechoso.",
+                last.version
+            ),
+            (None, None) => "Esta versión NO está revisada en el repo.".to_string(),
+        };
+        let text = format!(
+            "{} es un addon de otro autor ({}), y se descarga de CurseForge ({}).\n\n{review}\n\nInstalada: {} · Nueva: {}",
+            addon.title,
+            addon.author,
+            file.file_name,
+            installed.as_deref().unwrap_or("—"),
+            file.version,
+        );
+        self.state.lock().unwrap().pending_external = Some(addon.name);
+        ui.set_dialog_title(format!("¿{verb} {} {}?", addon.title, file.version).into());
+        ui.set_dialog_text(text.into());
+        ui.set_dialog_error(false);
+        ui.set_dialog_accept(verb.into());
+        ui.set_dialog_link("Abrir su página en CurseForge".into());
+    }
+
+    /// The user said yes to the question of `ask_external`.
+    fn confirm_external(&self) {
+        let pending = self.state.lock().unwrap().pending_external.take();
+        self.close_dialog();
+        let Some(addon) = pending.and_then(external::find) else { return };
+        let file = self.state.lock().unwrap().externals.get(addon.name).cloned();
+        if let Some(Ok(file)) = file {
+            self.install(vec![Job { name: addon.name.to_string(), external: Some((addon, file)) }]);
+        }
     }
 
     /// Installed addons whose version differs from the release.
@@ -267,7 +408,7 @@ impl App {
             .collect()
     }
 
-    fn install(&self, names: Vec<String>) {
+    fn install(&self, jobs: Vec<Job>) {
         let Some(ui) = self.ui.upgrade() else { return };
         if ui.get_busy() {
             return;
@@ -276,7 +417,7 @@ impl App {
             self.status(NO_FOLDER, false);
             return;
         };
-        if names.is_empty() {
+        if jobs.is_empty() {
             self.status("No hay nada que actualizar.", false);
             return;
         }
@@ -285,7 +426,8 @@ impl App {
         std::thread::spawn(move || {
             let mut done = Vec::new();
             let mut failed = Vec::new();
-            for name in &names {
+            for job in &jobs {
+                let name = &job.name;
                 // Checked before each addon: the game must not run while files change.
                 match system::is_game_running() {
                     Ok(false) => {}
@@ -300,7 +442,11 @@ impl App {
                 }
                 app.status(format!("Descargando {name}…"), false);
                 let zip = game_paths::staging_dir(&game).join(format!("{name}.zip"));
-                let result = app.client.download_addon(name, &zip).and_then(|()| {
+                let download = match &job.external {
+                    None => app.client.download_addon(name, &zip),
+                    Some((addon, file)) => app.client.download_external(addon, file, &zip),
+                };
+                let result = download.and_then(|()| {
                     app.status(format!("Instalando {name}…"), false);
                     installer::install(&zip, &game, name)
                 });
@@ -471,6 +617,38 @@ fn rows_for(game: Option<&Path>, available: &BTreeMap<String, String>) -> Vec<Ad
                 name: name.as_str().into(),
                 installed: installed.unwrap_or_else(|| "—".into()).into(),
                 available: available_version.as_str().into(),
+                state,
+                state_text: text.into(),
+                action: action.into(),
+            }
+        })
+        .collect()
+}
+
+/// One row per external addon, compared with what is installed. Without an
+/// answer from CurseForge there is nothing to offer.
+fn external_rows_for(
+    game: Option<&Path>,
+    latest: &BTreeMap<&'static str, Result<ExternalRelease, String>>,
+) -> Vec<AddonItem> {
+    EXTERNAL_ADDONS
+        .iter()
+        .map(|addon| {
+            let addon_dir = game.map(|g| game_paths::add_ons_dir(g).join(addon.name));
+            let installed = addon_dir.as_deref().and_then(|d| toc::read_installed_version(d, addon.name).ok().flatten());
+            let file = latest.get(addon.name).and_then(|r| r.as_ref().ok());
+            let (state, text, action) = match (game, file, &installed) {
+                (None, _, _) => (AddonState::NoFolder, "Sin carpeta", ""),
+                (Some(_), None, _) => (AddonState::NoData, "Sin datos", ""),
+                (Some(_), Some(_), None) if addon_dir.as_deref().is_some_and(Path::is_dir) => (AddonState::NoVersion, "Sin versión", ACTION_UPDATE),
+                (Some(_), Some(_), None) => (AddonState::NotInstalled, "No instalado", ACTION_INSTALL),
+                (Some(_), Some(f), Some(v)) if *v == f.version => (AddonState::UpToDate, "Al día", ""),
+                (Some(_), Some(_), Some(_)) => (AddonState::Outdated, "Versión nueva", ACTION_UPDATE),
+            };
+            AddonItem {
+                name: addon.name.into(),
+                installed: installed.unwrap_or_else(|| "—".into()).into(),
+                available: file.map(|f| f.version.as_str()).unwrap_or("—").into(),
                 state,
                 state_text: text.into(),
                 action: action.into(),

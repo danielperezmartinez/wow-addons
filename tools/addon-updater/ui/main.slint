@@ -13,6 +13,8 @@ export component MainWindow inherits Window {
     in property <string> app-version: "0.0.0";
     in property <string> game-path;
     in property <[AddonItem]> addons;
+    // Addons by other authors (CurseForge): never in "Actualizar todo".
+    in property <[AddonItem]> externals;
     in property <string> status;
     in property <bool> status-is-error;
     in property <bool> busy;
@@ -27,6 +29,7 @@ export component MainWindow inherits Window {
     callback export-errors();
     callback show-export();
     callback install(string);
+    callback install-external(string);
     callback update-app();
     callback open-repo();
     // Window chrome (the window has no system frame).
@@ -35,7 +38,13 @@ export component MainWindow inherits Window {
     in property <string> dialog-title;
     in property <string> dialog-text;
     in property <bool> dialog-error;
+    // Label of a second button that accepts ("" = only "Aceptar", which closes).
+    in property <string> dialog-accept;
+    // Text of a link under the message ("" = none).
+    in property <string> dialog-link;
     callback dialog-closed();
+    callback dialog-accepted();
+    callback dialog-link-clicked();
 
     callback start-drag();
     callback start-resize(int);
@@ -47,9 +56,9 @@ export component MainWindow inherits Window {
     no-frame: true;
     icon: Theme.app-icon;
     preferred-width: 820px;
-    preferred-height: 560px;
+    preferred-height: 620px;
     min-width: 660px;
-    min-height: 420px;
+    min-height: 480px;
     background: Theme.window-background;
     default-font-family: Theme.font-family;
     default-font-size: Theme.font-size;
@@ -139,7 +148,7 @@ export component MainWindow inherits Window {
                     }
 
                     SectionHeader {
-                        title: "Addons";
+                        title: "Addons del repo";
                         detail: root.addons.length == 1 ? "1 addon" : root.addons.length + " addons";
                     }
 
@@ -173,6 +182,26 @@ export component MainWindow inherits Window {
                             color: Theme.text-disabled;
                             horizontal-alignment: center;
                             vertical-alignment: center;
+                        }
+                    }
+
+                    // Addons by other authors, apart: "Actualizar todo" leaves them alone and
+                    // each button asks before installing.
+                    if root.externals.length > 0: SectionHeader {
+                        title: "Addons externos";
+                        detail: "de otros autores · cada actualización pregunta antes";
+                    }
+                    if root.externals.length > 0: Inset {
+                        height: min(root.externals.length, 3) * Theme.row-height + 2px;
+                        ListView {
+                            for item in root.externals: AddonRow {
+                                item: item;
+                                enabled: !root.busy;
+                                name-width: root.name-width;
+                                version-width: root.version-width;
+                                state-width: root.state-width;
+                                action(name) => { root.install-external(name); }
+                            }
                         }
                     }
 
@@ -248,8 +277,8 @@ export component MainWindow inherits Window {
         background: Theme.shade;
         TouchArea { }
         BronzeBorder {
-            width: min(460px, root.width - 40px);
-            height: min(240px, root.height - 40px);
+            width: min(500px, root.width - 40px);
+            height: min(root.dialog-accept == "" ? 240px : 320px, root.height - 40px);
             x: (parent.width - self.width) / 2;
             y: (parent.height - self.height) / 2;
             TexturedPanel {
@@ -270,10 +299,20 @@ export component MainWindow inherits Window {
                         horizontal-alignment: center;
                         vertical-alignment: center;
                     }
+                    if root.dialog-link != "": LinkText {
+                        text: root.dialog-link;
+                        horizontal-alignment: center;
+                        clicked => { root.dialog-link-clicked(); }
+                    }
                     HorizontalLayout {
                         alignment: center;
+                        spacing: Theme.spacing-large;
+                        if root.dialog-accept != "": GameButton {
+                            text: root.dialog-accept;
+                            clicked => { root.dialog-accepted(); }
+                        }
                         GameButton {
-                            text: "Aceptar";
+                            text: root.dialog-accept == "" ? "Aceptar" : "Cancelar";
                             clicked => { root.dialog-closed(); }
                         }
                     }

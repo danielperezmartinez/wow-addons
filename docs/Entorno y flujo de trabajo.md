@@ -27,6 +27,10 @@ explica el porqué y los escollos conocidos.
   actualiza solo) el usuario instala y actualiza sin descomprimir a mano: lee `versions.json` de `latest` y lo compara
   con el `## Version` del `.toc` instalado. Detalle en
   [[Tareas/Instalador en Rust con aspecto de Forever]].
+- El instalador también instala unos pocos addons de otros autores desde
+  CurseForge, en su propia sección: "Actualizar todo" no los toca y cada
+  instalación pregunta antes. Detalle, lista y auditorías en
+  [[Tareas/Addons externos en el instalador]].
 - `scripts/link.*` y `scripts/pull-sv.*` existen para jugar con un clon en la misma
   máquina, pero en la práctica **no se usan**.
 

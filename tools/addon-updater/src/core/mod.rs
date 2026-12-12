@@ -3,6 +3,7 @@
 
 pub mod error;
 pub mod error_export;
+pub mod external;
 pub mod game_paths;
 pub mod installer;
 pub mod lua_reader;

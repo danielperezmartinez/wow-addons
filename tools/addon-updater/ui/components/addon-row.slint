@@ -3,7 +3,8 @@
 import { Theme } from "../theme.slint";
 import { GameButton, GameBar } from "controls.slint";
 
-export enum AddonState { up-to-date, outdated, not-installed, no-version, no-folder }
+// no-data: an external addon whose source could not be read.
+export enum AddonState { up-to-date, outdated, not-installed, no-version, no-folder, no-data }
 
 export struct AddonItem {
     name: string,

@@ -30,3 +30,34 @@ fn installs_every_addon_from_the_release() {
     assert!(!game_paths::staging_dir(&game).exists());
     std::fs::remove_dir_all(&game).unwrap();
 }
+
+/// The external addons: CurseForge's list answers, and the reviewed file
+/// downloads, matches its SHA-256 and installs. `-- --ignored` as above.
+#[test]
+#[ignore]
+fn external_addons_from_curseforge() {
+    use addon_updater::core::external::{EXTERNAL_ADDONS, ExternalRelease};
+
+    let game = std::env::temp_dir().join(format!("addon-updater-live-ext-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&game);
+    std::fs::create_dir_all(game_paths::add_ons_dir(&game)).unwrap();
+    let client = release::Client::new("test");
+    for addon in EXTERNAL_ADDONS {
+        let latest = client.latest_external(addon).expect("CurseForge files list");
+        eprintln!("{}: latest {} ({})", addon.name, latest.version, latest.file_name);
+        let reviewed = addon.last_reviewed().unwrap();
+        let file = ExternalRelease {
+            file_id: reviewed.file_id,
+            file_name: format!("{}{}.zip", addon.file_prefix, reviewed.version),
+            version: reviewed.version.to_string(),
+            size: 0,
+        };
+        let zip = game_paths::staging_dir(&game).join(format!("{}.zip", addon.name));
+        client.download_external(addon, &file, &zip).expect("download with the reviewed SHA-256");
+        installer::install(&zip, &game, addon.name).expect("install");
+        let installed = toc::read_installed_version(&game_paths::add_ons_dir(&game).join(addon.name), addon.name).unwrap();
+        assert_eq!(installed.as_deref(), Some(reviewed.version), "{}", addon.name);
+    }
+    installer::clean_staging(&game);
+    std::fs::remove_dir_all(&game).unwrap();
+}
