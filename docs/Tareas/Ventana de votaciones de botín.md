@@ -1,11 +1,11 @@
 ---
 Nombre: Ventana de votaciones de botín
 Estado: En curso
-Resumen: Ventana de LootRollAnchor (0.2.0) con una tarjeta por objeto en votación - el objeto, el tiempo que queda, qué ha elegido cada miembro del grupo (Necesidad, Codicia, Transfiguración, Pasar o aún eligiendo), su tirada y quién gana. Solo informativa, con el aspecto del instalador y posición configurable. Escrita y probada en simulación local; pendiente de publicar y probar en el juego.
+Resumen: Ventana de LootRollAnchor (0.2.0) con una tarjeta por objeto en votación - el objeto, el tiempo que queda, qué ha elegido cada miembro del grupo (Necesidad, Codicia, Transfiguración, Pasar o aún eligiendo), su tirada y quién gana. Solo informativa, con el aspecto del instalador y posición configurable. Escrita y probada en simulación local; publicada; pendiente de probar en el juego.
 Decisiones: 2026-12-11 - el usuario aparca la idea porque /loot parecía bastar. 2026-12-12 - tras probar /loot no le convence y pide la ventana en LootRollAnchor - objeto, tiempo restante, quién ha votado y qué ha elegido. Se añaden por propuesta propia - tirada y ganador, quién falta por elegir y modo compacto en bandas; el usuario puede quitarlos.
 Bloqueada: []
 Fecha de creación: 2026-12-12T15:40:00+01:00
-Última modificación: 2026-12-12T15:40:00+01:00
+Última modificación: 2026-12-12T15:50:00+01:00
 ---
 
 # Ventana de votaciones de botín
@@ -84,7 +84,10 @@ En parte, y el usuario lo considera insuficiente.
   que `/loot`); no deduce valores secretos, solo comprueba si lo son con la
   función oficial; no vota ni pulsa nada; sin mensajes; refresco limitado a 10
   por segundo y solo con tarjetas; no guarda datos de otros jugadores.
-- Pendiente: CI y prueba en el juego (y anotar en [[notas-api-midnight]] lo que
+- CI del commit `a03938c`: Verificar, Fugas y Publicar en verde; `latest` apunta a
+  ese commit y `versions.json` da LootRollAnchor 0.2.0, con `media/` en el `.zip`
+  (2026-12-12).
+- Pendiente: prueba en el juego (y anotar en [[notas-api-midnight]] lo que
   se vea de `C_LootHistory` en Forever).
 
 ## Resultado
