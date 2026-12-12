@@ -1,12 +1,14 @@
 ## Interface: 16001, 120105, 120107
 ## Title: LootRollAnchor
-## Notes: Lets you choose where the game's loot roll frames (Need, Greed, Pass) appear on screen. Only moves them. /lootmove
+## Notes: Choose where the game's loot roll frames and 'item won' toasts appear, and see what each group member chose. Only moves and shows. /lootmove
 ## Author: wow-addons
-## Version: 0.1.0
+## Version: 0.2.0
 ## SavedVariables: LootRollAnchorDB
 ## IconTexture: Interface\Icons\INV_Misc_Bag_10
 ## AddonCompartmentFunc: LootRollAnchor_OnAddonCompartmentClick
 ## AddonCompartmentFuncOnEnter: LootRollAnchor_OnAddonCompartmentEnter
 ## AddonCompartmentFuncOnLeave: LootRollAnchor_OnAddonCompartmentLeave
 
+Theme.lua
 LootRollAnchor.lua
+Window.lua

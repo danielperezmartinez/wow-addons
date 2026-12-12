@@ -1,11 +1,11 @@
 ---
 Nombre: Mover las votaciones de botín
-Estado: Hecha
-Resumen: Addon LootRollAnchor - deja elegir dónde salen en pantalla los recuadros de votación de botín del juego (Necesidad, Codicia, Pasar), que siempre salen abajo en el centro y tapan la interfaz. Solo cambia su posición - se vota en los recuadros del juego igual que siempre. 0.1.0 publicada y probada en el juego por el usuario - funciona bien.
-Decisiones: 2026-12-11. El usuario descarta un addon propio de historial de votaciones - la ventana nativa de /loot de Forever ya muestra lo que eligió cada uno (la idea queda aparcada por si esa ventana no le convence). Pide en cambio poder mover los recuadros de votación y aprueba un addon pequeño, con recuadro de muestra para colocarlo, apilado hacia arriba o abajo y menú en el botón de addons.
+Estado: En curso
+Resumen: Addon LootRollAnchor - deja elegir dónde salen en pantalla los recuadros de votación de botín del juego (Necesidad, Codicia, Pasar), que siempre salen abajo en el centro y tapan la interfaz. Solo cambia su posición - se vota en los recuadros del juego igual que siempre. 0.1.0 probada en el juego. 0.2.0 - arregla que el ancla invisible tapara los clics tras reconectar y lleva también el cartel de objeto ganado junto a las votaciones; pendiente de publicar y probar.
+Decisiones: 2026-12-11. El usuario descarta un addon propio de historial de votaciones - la ventana nativa de /loot de Forever ya muestra lo que eligió cada uno (la idea queda aparcada por si esa ventana no le convence). Pide en cambio poder mover los recuadros de votación y aprueba un addon pequeño, con recuadro de muestra para colocarlo, apilado hacia arriba o abajo y menú en el botón de addons. 2026-12-12 - el usuario pide arreglar el ancla que tapa clics y llevar también el cartel de objeto ganado (objeto y tirada) al ancla; la ventana de votaciones va en su propia tarea, [[Ventana de votaciones de botín]].
 Bloqueada: []
 Fecha de creación: 2026-12-11T09:00:00+01:00
-Última modificación: 2026-12-11T09:30:00+01:00
+Última modificación: 2026-12-12T15:40:00+01:00
 ---
 
 # Mover las votaciones de botín
@@ -58,7 +58,28 @@ No.
   se bloquea con clic derecho o repitiendo `/lootmove`. `up`/`down`: hacia
   dónde se apilan las siguientes. `status`: diagnóstico en el chat.
 - Con la interfaz de mando (gamepad) no hace nada: el juego usa otra ventana.
-- SavedVariables `LootRollAnchorDB`: solo posición y sentido de apilado.
+- SavedVariables `LootRollAnchorDB`: solo posiciones y opciones.
+- **0.2.0, ancla que tapaba clics**: con el addon recién cargado, el ancla
+  invisible no dejaba pulsar lo que había debajo (en el caso del usuario, los
+  botones de aceptar y rechazar misiones); tras mover y bloquear, sí. Causa
+  probable: el ancla tenía guiones de ratón (`OnMouseUp`, arrastre) puestos
+  *después* de `EnableMouse(false)`, y el juego activa el ratón de un marco al
+  ponerle guiones de ratón; al bloquear se volvía a llamar a
+  `EnableMouse(false)`. Arreglo: el ancla no tiene guiones ni ratón nunca; lo
+  que se arrastra es el recuadro de muestra, que solo existe en pantalla
+  mientras se coloca.
+- **0.2.0, cartel de objeto ganado**: los carteles del `LootAlertSystem` (objeto
+  y tirada; también otros carteles de botín de ese sistema) los coloca
+  `AlertFrame:UpdateAnchors`. Un gancho posterior (`hooksecurefunc`) los pone
+  justo después de las votaciones que haya en pantalla, apilados en el mismo
+  sentido. Solo se fija su punto `BOTTOM`, el mismo que fija el juego (que no
+  borra los demás): así, al desactivarlo o con `reset`, el juego lo recoloca
+  entero y un cartel reutilizado nunca queda estirado. Otros carteles que el
+  juego apile encima de uno movido lo siguen mientras se ve. Se puede apagar
+  (`/lootmove toasts`, casilla en el menú).
+- **0.2.0, aspecto**: la muestra usa el tema del instalador (`Theme.lua`, con
+  la fuente Marcellus y la textura de panel en `media/`), compartido con la
+  ventana de votaciones.
 
 ## Criterios de finalización
 
@@ -66,6 +87,8 @@ No.
   recuadro, también con dos o más a la vez, y se vota en ellas con normalidad,
   sin errores de Lua ni avisos de acción bloqueada, también en combate.
 - `reset` las devuelve abajo en el centro.
+- 0.2.0: tras reconectar, donde está el ancla se puede pulsar lo que hay debajo;
+  el cartel de objeto ganado sale junto a las votaciones.
 - CI en verde y lista de comprobación de [[normas]] repasada.
 
 ## Verificación
@@ -87,6 +110,10 @@ No.
   normalidad. El usuario lo da por bueno ("funciona bien"); no detalló si
   coincidieron varias votaciones a la vez ni si fue en combate: si falla en
   esos casos, se reabre la tarea.
+- 0.2.0: `luac5.1` OK y simulación local con API falsa: el ancla no tiene
+  ratón ni al cargar ni tras colocar; los carteles se colocan tras las
+  votaciones hacia arriba y hacia abajo con un solo punto, y al apagarlo vuelve
+  la colocación del juego (2026-12-12). Pendiente: CI y prueba en el juego.
 
 ## Resultado
 
