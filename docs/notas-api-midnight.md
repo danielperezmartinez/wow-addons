@@ -90,6 +90,9 @@ existen también `WOW_PROJECT_MAINLINE = 1` y `WOW_PROJECT_CLASSIC = 2`). Palad�
   mínimo por objeto. `TooltipDataProcessor.AddTooltipPostCall` con `Enum.TooltipDataType.Item` añade líneas al
   tooltip. La subasta neutral es otro mercado y se distingue porque `UnitFactionGroup("npc")` no da
   `Alliance` ni `Horde` (probado). Sin confirmar: si la búsqueda vacía devuelve la subasta entera.
+- **Ventana propia con tecla asignable** (RosterReport 0.7.0, 2026-12-23, el usuario dice que funciona perfecto): un
+  `Bindings.xml` en la carpeta del addon (sin ponerlo en el `.toc`), con `category="ADDONS"` y los textos en
+  `BINDING_HEADER_…`/`BINDING_NAME_…`, y `GameTooltip:SetItemByID` con líneas añadidas en objetos de otro personaje.
 - `C_RestrictedActions` no existe; `C_Secrets.GetSpellAuraSecrecy/GetSpellCooldownSecrecy` sí (sin probar).
 
 ---
