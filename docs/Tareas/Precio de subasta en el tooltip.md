@@ -87,11 +87,10 @@ No se ha encontrado nada que lo cubra.
 - 0.2.0: CI del commit `0980fb7`: Verificar, Fugas y Publicar en verde; `latest`
   apunta a ese commit y `versions.json` da AuctionTools 0.2.0 (2026-12-23).
 - 0.2.0: prueba en el juego del usuario (2026-12-23): "va bien"; da la tarea por
-  completada. No detalló qué casos probó.
+  completada. La subasta neutral se detecta y sale en su propia línea.
 - Sin confirmar (si falla algo de esto, se reabre la tarea): que la
-  búsqueda vacía devuelve toda la subasta, cuánto tarda, qué da `GetRealmName`,
-  que el subastador neutral se detecta y que el sufijo del enlace coincide con el
-  de la subasta.
+  búsqueda vacía devuelve toda la subasta, cuánto tarda, qué da `GetRealmName`
+  y que el sufijo del enlace coincide con el de la subasta.
 
 ## Resultado
 

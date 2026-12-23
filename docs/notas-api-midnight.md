@@ -88,7 +88,8 @@ existen también `WOW_PROJECT_MAINLINE = 1` y `WOW_PROJECT_CLASSIC = 2`). Palad�
 - **Subasta** (AuctionTools 0.2.0, 2026-12-23, el usuario dice que funciona bien): es la moderna (`C_AuctionHouse`).
   Una búsqueda vacía con `SendBrowseQuery` más `RequestMoreBrowseResults` hasta `HasFullBrowseResults` da el precio
   mínimo por objeto. `TooltipDataProcessor.AddTooltipPostCall` con `Enum.TooltipDataType.Item` añade líneas al
-  tooltip. Sin confirmar: si devuelve la subasta entera, y la detección de la subasta neutral.
+  tooltip. La subasta neutral es otro mercado y se distingue porque `UnitFactionGroup("npc")` no da
+  `Alliance` ni `Horde` (probado). Sin confirmar: si la búsqueda vacía devuelve la subasta entera.
 - `C_RestrictedActions` no existe; `C_Secrets.GetSpellAuraSecrecy/GetSpellCooldownSecrecy` sí (sin probar).
 
 ---
