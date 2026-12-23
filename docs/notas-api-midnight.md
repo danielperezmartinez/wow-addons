@@ -85,6 +85,10 @@ existen también `WOW_PROJECT_MAINLINE = 1` y `WOW_PROJECT_CLASSIC = 2`). Palad�
   (Neutral x/3000, Amistoso x/6000, rango 6 x/12000). Suministros y Logística de Durotar es la facción `2587`.
   Los textos de rango del cliente esES no son los de la wiki: el rango 6 sale como «Honrado». Sin anotar aún
   qué función respondió (`C_Reputation.GetFactionDataByIndex` o `GetFactionInfo`): lo dirá `/roster debug`.
+- **Subasta** (AuctionTools 0.2.0, 2026-12-23, el usuario dice que funciona bien): es la moderna (`C_AuctionHouse`).
+  Una búsqueda vacía con `SendBrowseQuery` más `RequestMoreBrowseResults` hasta `HasFullBrowseResults` da el precio
+  mínimo por objeto. `TooltipDataProcessor.AddTooltipPostCall` con `Enum.TooltipDataType.Item` añade líneas al
+  tooltip. Sin confirmar: si devuelve la subasta entera, y la detección de la subasta neutral.
 - `C_RestrictedActions` no existe; `C_Secrets.GetSpellAuraSecrecy/GetSpellCooldownSecrecy` sí (sin probar).
 
 ---
