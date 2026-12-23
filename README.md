@@ -20,6 +20,7 @@ Addons:
 
 - `RaidStyleFrames` — aspecto de marco de banda para los marcos de jugador, mascota, objetivo y objetivo del objetivo. Solo visual. `/rsf`.
 - `RosterReport` — anota lo que cada personaje lleva en bolsas, banco, correo y equipo, para usarlo fuera del juego. Solo lectura. `/roster`.
+- `AuctionTools` — precio de la subasta en el tooltip de los objetos; se actualiza al visitar a un subastador. Solo lectura. `/subasta`.
 
 ## Enlazar con el juego
 

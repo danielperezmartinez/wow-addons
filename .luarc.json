@@ -29,7 +29,13 @@
     "LootRollAnchor_OnAddonCompartmentEnter",
     "LootRollAnchor_OnAddonCompartmentLeave",
     "SLASH_LOOTROLLANCHOR1",
-    "SLASH_LOOTROLLANCHOR2"
+    "SLASH_LOOTROLLANCHOR2",
+    "AuctionToolsDB",
+    "AuctionTools_OnAddonCompartmentClick",
+    "AuctionTools_OnAddonCompartmentEnter",
+    "AuctionTools_OnAddonCompartmentLeave",
+    "SLASH_AUCTIONTOOLS1",
+    "SLASH_AUCTIONTOOLS2"
   ],
   "diagnostics.disable": ["lowercase-global"]
 }
