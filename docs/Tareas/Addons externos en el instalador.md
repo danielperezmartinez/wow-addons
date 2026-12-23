@@ -5,7 +5,7 @@ Resumen: El instalador (tools/addon-updater 0.3.0) instala y actualiza también 
 Decisiones: 2026-12-12. El usuario pide addons externos en el instalador - categoría aparte con separador, "Actualizar todo" solo para los nuestros y sin preguntar como hasta ahora, y el botón de cada externo pregunta antes de instalar para poder revisar la versión nueva. Antes, auditoría de Forever MogIt 1.3.3 - limpia. La lista de externos va fija en el código del instalador (añadir uno exige revisarlo y publicar instalador). La pregunta sale también al instalar por primera vez, no solo al actualizar.
 Bloqueada: []
 Fecha de creación: 2026-12-12T11:10:00+01:00
-Última modificación: 2026-12-12T11:40:00+01:00
+Última modificación: 2026-12-23T10:01:51+01:00
 ---
 
 # Addons externos en el instalador
@@ -107,6 +107,23 @@ pasan por [[normas]] como código nuestro, pero sí se auditan antes de añadirl
   idénticas.
 - Conclusión: limpio. Lo más delicado es que puede crear, cambiar y borrar los
   conjuntos personalizados del juego, siempre a petición del usuario.
+
+## Revisión de Forever MogIt 1.3.11 (2026-12-23)
+
+- Fichero 10527139 (`ForeverMogIt-v1.3.11.zip`, 299 457 bytes, SHA-256
+  `e35e25326a57e3b1db9209c52fcbfd233deffcf82843a59c3d597ca05b077fe2`).
+  Comparado entero con la 1.3.3 auditada; incluye lo de la 1.3.4 a la 1.3.10,
+  cuyos `.zip` no se han revisado uno a uno.
+- Sin cambios: las 4 librerías, `Learn.lua`, `Tooltip.lua` y `Sets.lua`. Mismos
+  17 ficheros. `.toc`: versión e Interface `16001, 16002`.
+- Los ficheros de datos siguen sin llamadas ni globales (`luac5.1 -l`).
+- Globales nuevos: solo `TooltipUtil` y `_G`, este para leer
+  `ShoppingTooltip1` y `ShoppingTooltip2` (colocar la vista 3D). Ninguno nuevo
+  de escritura.
+- Código nuevo: huecos ocultos en los atuendos, posición de la vista 3D, sus
+  arreglos en la subasta (solo lee el tooltip) y más datos de botín.
+- Conclusión: limpia. No está en `reviewed` de `external.rs`, así que el
+  instalador 0.3.0 avisa de que no está revisada y solo comprueba su tamaño.
 
 ## Criterios de finalización
 
