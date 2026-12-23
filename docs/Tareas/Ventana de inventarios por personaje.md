@@ -1,11 +1,11 @@
 ---
 Nombre: Ventana de inventarios por personaje
 Estado: En curso
-Resumen: Ventana de RosterReport (0.7.0) para ver desde cualquier personaje lo que tienen los demás en bolsas, banco y correo - una pestaña lateral por personaje (se reordenan arrastrando), buscador en todos, quién más tiene cada objeto y tecla asignable en el menú de atajos del juego. Escrita y probada en simulación local; sin publicar; pendiente de probar en el juego.
+Resumen: Ventana de RosterReport (0.7.0) para ver desde cualquier personaje lo que tienen los demás en bolsas, banco y correo - una pestaña lateral por personaje (se reordenan arrastrando), buscador en todos, quién más tiene cada objeto y tecla asignable en el menú de atajos del juego. Escrita y probada en simulación local; publicada; pendiente de probar en el juego.
 Decisiones: 2026-12-23 - el usuario pide ver los objetos de sus personajes desde otros. Se amplía RosterReport en vez de crear otro addon, porque ya guarda esos datos y los addons no dependen unos de otros. El usuario quiere una ventana con una pestaña por personaje, tecla asignable y el aspecto común; ve una preview con dos variantes y elige la B (pestañas a un lado), con buscador. Pide poder reordenar las pestañas.
 Bloqueada: []
 Fecha de creación: 2026-12-23T23:30:54+01:00
-Última modificación: 2026-12-23T23:30:54+01:00
+Última modificación: 2026-12-23T23:32:35+01:00
 ---
 
 # Ventana de inventarios por personaje
@@ -75,7 +75,9 @@ BagSync, AltBank; búsqueda del 2026-12-23 y la del 2026-12-09 en
   desde la simulación coincide con la preview.
 - Lista de comprobación de [[normas]] repasada: solo muestra datos ya guardados de
   los personajes propios; no toca secretos; no mueve objetos ni actúa; sin mensajes.
-- Pendiente: CI y prueba en el juego (en Forever no se ha probado aún un
+- CI de `a5b7f66`: Verificar, Fugas y Publicar en verde; `latest` apunta a ese commit y
+  `versions.json` da RosterReport 0.7.0 (2026-12-23).
+- Pendiente: prueba en el juego (en Forever no se ha probado aún un
   `Bindings.xml` de addon).
 
 ## Resultado
