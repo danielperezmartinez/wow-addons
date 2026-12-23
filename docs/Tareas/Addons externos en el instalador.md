@@ -5,7 +5,7 @@ Resumen: El instalador (tools/addon-updater 0.3.0) instala y actualiza también 
 Decisiones: 2026-12-12. El usuario pide addons externos en el instalador - categoría aparte con separador, "Actualizar todo" solo para los nuestros y sin preguntar como hasta ahora, y el botón de cada externo pregunta antes de instalar para poder revisar la versión nueva. Antes, auditoría de Forever MogIt 1.3.3 - limpia. La lista de externos va fija en el código del instalador (añadir uno exige revisarlo y publicar instalador). La pregunta sale también al instalar por primera vez, no solo al actualizar.
 Bloqueada: []
 Fecha de creación: 2026-12-12T11:10:00+01:00
-Última modificación: 2026-12-23T10:01:51+01:00
+Última modificación: 2026-12-23T10:08:10+01:00
 ---
 
 # Addons externos en el instalador
@@ -122,8 +122,8 @@ pasan por [[normas]] como código nuestro, pero sí se auditan antes de añadirl
   de escritura.
 - Código nuevo: huecos ocultos en los atuendos, posición de la vista 3D, sus
   arreglos en la subasta (solo lee el tooltip) y más datos de botín.
-- Conclusión: limpia. No está en `reviewed` de `external.rs`, así que el
-  instalador 0.3.0 avisa de que no está revisada y solo comprueba su tamaño.
+- Conclusión: limpia. El instalador 0.3.0 avisa de que no está revisada y solo
+  comprueba su tamaño; el 0.3.1 la trae como revisada, con su SHA-256.
 
 ## Criterios de finalización
 
@@ -146,6 +146,9 @@ pasan por [[normas]] como código nuestro, pero sí se auditan antes de añadirl
   Fugas, Instalador, Publicar y Publicar instalador). La release `instalador`
   apunta a ese commit con `AddonUpdater-Setup.exe` (5,2 MB) y `app.json`
   (0.3.0).
+- 2026-12-23, instalador 0.3.1 (1.3.11 revisada), en local: clippy limpio y
+  `cargo test` en verde; la prueba en vivo descarga la 1.3.11, coincide con su
+  SHA-256 y se instala. Falta publicarlo.
 - Pendiente: prueba en el PC de juego. Con esta versión se prueba también la
   actualización automática pendiente de
   [[Instalador en Rust con aspecto de Forever]] (0.2.0 → 0.3.0).

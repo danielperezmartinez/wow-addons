@@ -40,11 +40,18 @@ pub const EXTERNAL_ADDONS: &[ExternalAddon] = &[ExternalAddon {
     author: "sk0lu",
     project_id: 1821953,
     file_prefix: "ForeverMogIt-v",
-    reviewed: &[Reviewed {
-        version: "1.3.3",
-        file_id: 10207543,
-        sha256: "7466d33cf59ecdabbfefc976764148afe00613864761ac2cf3a434d9d18bbd7c",
-    }],
+    reviewed: &[
+        Reviewed {
+            version: "1.3.11",
+            file_id: 10527139,
+            sha256: "e35e25326a57e3b1db9209c52fcbfd233deffcf82843a59c3d597ca05b077fe2",
+        },
+        Reviewed {
+            version: "1.3.3",
+            file_id: 10207543,
+            sha256: "7466d33cf59ecdabbfefc976764148afe00613864761ac2cf3a434d9d18bbd7c",
+        },
+    ],
 }];
 
 const CURSEFORGE_API: &str = "https://www.curseforge.com/api/v1/mods/";
@@ -161,7 +168,8 @@ mod tests {
         }
         assert!(find("RaidStyleFrames").is_none());
         let m = mogit();
-        assert_eq!(m.last_reviewed().unwrap().version, "1.3.3");
+        assert_eq!(m.last_reviewed().unwrap().version, "1.3.11");
+        assert_eq!(m.reviewed_file(10527139).unwrap().version, "1.3.11");
         assert_eq!(m.reviewed_file(10207543).unwrap().version, "1.3.3");
         assert!(m.reviewed_file(1).is_none());
     }
