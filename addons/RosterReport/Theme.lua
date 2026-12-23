@@ -1,0 +1,166 @@
+-- RosterReport theme: the look of the installer (tools/addon-updater/ui/theme.slint), of
+-- LootRollAnchor and of AuctionTools, in one place. Window.lua reads colours, fonts and
+-- textures only from here. Each addon carries its own copy, so that none depends on another.
+--
+-- Fonts are OFL (licences next to them in media/); the panel texture is the installer's
+-- own (generated, not taken from the game).
+
+local _, ns = ...
+
+local MEDIA = "Interface\\AddOns\\RosterReport\\media\\"
+
+local function hex(rgb, alpha)
+  return {
+    tonumber(rgb:sub(1, 2), 16) / 255,
+    tonumber(rgb:sub(3, 4), 16) / 255,
+    tonumber(rgb:sub(5, 6), 16) / 255,
+    alpha or 1,
+  }
+end
+
+local T = {
+  font = MEDIA .. "Marcellus-Regular.ttf",    -- titles and labels
+  fontNumbers = MEDIA .. "ArchivoNarrow.ttf", -- counts
+  panelTexture = MEDIA .. "panel.tga",
+  white = "Interface\\Buttons\\WHITE8X8",
+
+  color = {
+    text = hex("ffffff"),
+    textMuted = hex("b9b2a6"),
+    gold = hex("ffd100"),
+    frameLight = hex("c9a15a"),
+    frameMid = hex("6e5233"),
+    header = hex("120d09", 0.85),
+    divider = hex("5a4630"),
+    inset = hex("0e0a07", 0.8),
+    sectionBorder = hex("7a6040"),
+    field = hex("0b0806"),
+    fieldBorder = hex("8a7a66"),
+    slot = hex("120c08"),
+  },
+
+  -- { top, bottom }
+  fill = {
+    section = { hex("2c2118"), hex("1d1510") },
+    tab = { hex("2c2118"), hex("1d1510") },
+    tabHover = { hex("3a2a1c"), hex("241a12") },
+    tabSelected = { hex("4a3622"), hex("17100b") },
+    close = { hex("b0180f"), hex("6a0805") },
+  },
+
+  size = { heading = 18, title = 16, tab = 15, text = 13, small = 12, numbers = 14 },
+}
+
+-- Sets one of the theme fonts, falling back to the game font if the file cannot be used.
+function T.SetFont(region, which, size, flags)
+  local ok = region:SetFont(which == "numbers" and T.fontNumbers or T.font, size, flags or "")
+  if ok == false or not region:GetFont() then
+    region:SetFont(STANDARD_TEXT_FONT, size, flags or "")
+  end
+end
+
+function T.SetColor(fontString, c)
+  fontString:SetTextColor(c[1], c[2], c[3], c[4] or 1)
+end
+
+-- A line of text in the theme font.
+function T.Text(parent, size, color, which, flags)
+  local fs = parent:CreateFontString(nil, "OVERLAY")
+  T.SetFont(fs, which or "text", size, flags)
+  T.SetColor(fs, color)
+  fs:SetWordWrap(false)
+  return fs
+end
+
+function T.Gradient(texture, fill)
+  local top, bottom = fill[1], fill[2]
+  texture:SetTexture(T.white)
+  if texture.SetGradient and CreateColor then
+    texture:SetGradient("VERTICAL", CreateColor(bottom[1], bottom[2], bottom[3], bottom[4]),
+      CreateColor(top[1], top[2], top[3], top[4]))
+  else
+    texture:SetVertexColor(top[1], top[2], top[3], top[4])
+  end
+end
+
+-- Gives a frame a solid border: a coloured layer with the background on top. Sets
+-- frame.bg and frame:SetEdge(color).
+function T.Bordered(frame, color, thickness)
+  local border = frame:CreateTexture(nil, "BACKGROUND", nil, 0)
+  border:SetAllPoints()
+  local bg = frame:CreateTexture(nil, "BACKGROUND", nil, 1)
+  bg:SetPoint("TOPLEFT", thickness, -thickness)
+  bg:SetPoint("BOTTOMRIGHT", -thickness, thickness)
+  frame.bg = bg
+  function frame:SetEdge(c) border:SetColorTexture(c[1], c[2], c[3], c[4] or 1) end
+  frame:SetEdge(color)
+  return bg
+end
+
+-- Dark textured panel with a bronze edge (the installer's panels).
+function T.Panel(frame)
+  local bg = T.Bordered(frame, T.color.frameLight, 2)
+  bg:SetTexture(T.panelTexture, "REPEAT", "REPEAT")
+  bg:SetHorizTile(true)
+  bg:SetVertTile(true)
+end
+
+-- A flat well with a thin border.
+function T.Well(frame, color, edge)
+  T.Bordered(frame, edge, 1):SetColorTexture(color[1], color[2], color[3], color[4])
+end
+
+-- Small red close button with a gold cross (the installer's close button).
+function T.CloseButton(parent, onClick)
+  local button = CreateFrame("Button", nil, parent)
+  button:SetSize(20, 20)
+  T.Gradient(T.Bordered(button, T.color.frameLight, 1), T.fill.close)
+  local cross = T.Text(button, 14, T.color.gold, "numbers")
+  cross:SetPoint("CENTER")
+  cross:SetText("x")
+  button:SetScript("OnClick", onClick)
+  button:SetScript("OnEnter", function() T.SetColor(cross, T.color.text) end)
+  button:SetScript("OnLeave", function() T.SetColor(cross, T.color.gold) end)
+  return button
+end
+
+-- A vertical scroll area with a thin bronze bar, shown only when it is needed.
+-- area.child holds the content; area:SetContentHeight(h) after laying it out.
+function T.ScrollArea(parent, step)
+  local area = CreateFrame("ScrollFrame", nil, parent)
+  local child = CreateFrame("Frame", nil, area)
+  child:SetSize(1, 1)
+  area:SetScrollChild(child)
+  area.child = child
+
+  local bar = CreateFrame("Slider", nil, area)
+  bar:SetOrientation("VERTICAL")
+  bar:SetWidth(6)
+  bar:SetPoint("TOPLEFT", area, "TOPRIGHT", 4, 0)
+  bar:SetPoint("BOTTOMLEFT", area, "BOTTOMRIGHT", 4, 0)
+  local track = bar:CreateTexture(nil, "BACKGROUND")
+  track:SetAllPoints()
+  track:SetColorTexture(unpack(T.color.field))
+  local thumb = bar:CreateTexture(nil, "ARTWORK")
+  thumb:SetColorTexture(unpack(T.color.frameMid))
+  thumb:SetSize(6, 40)
+  bar:SetThumbTexture(thumb)
+  bar:SetMinMaxValues(0, 0)
+  bar:SetValue(0)
+  bar:SetScript("OnValueChanged", function(_, value) area:SetVerticalScroll(value) end)
+  bar:Hide()
+
+  area:EnableMouseWheel(true)
+  area:SetScript("OnMouseWheel", function(_, delta) bar:SetValue(bar:GetValue() - delta * step) end)
+  function area:SetContentHeight(height)
+    child:SetHeight(math.max(height, 1))
+    local range = math.max(0, height - area:GetHeight())
+    bar:SetMinMaxValues(0, range)
+    if bar:GetValue() > range then bar:SetValue(range) end
+    bar:SetShown(range > 0)
+  end
+  function area:ScrollToTop() bar:SetValue(0) end
+  return area
+end
+
+ns.Theme = T

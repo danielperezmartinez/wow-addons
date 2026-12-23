@@ -1,12 +1,14 @@
 ## Interface: 16001, 120105, 120107
 ## Title: RosterReport
-## Notes: Records what each of your characters keeps in bags, bank, mail and gear, plus its currencies, reputations and quests, for use outside the game. Read only. /roster
+## Notes: Records what each of your characters keeps in bags, bank, mail and gear, plus its currencies, reputations and quests, shown in a window with a tab per character and for use outside the game. Read only. /roster
 ## Author: wow-addons
-## Version: 0.6.1
-## SavedVariables: RosterReportDB
+## Version: 0.7.0
+## SavedVariables: RosterReportDB, RosterReportUI
 ## IconTexture: Interface\Icons\INV_Misc_Note_05
 ## AddonCompartmentFunc: RosterReport_OnAddonCompartmentClick
 ## AddonCompartmentFuncOnEnter: RosterReport_OnAddonCompartmentEnter
 ## AddonCompartmentFuncOnLeave: RosterReport_OnAddonCompartmentLeave
 
+Theme.lua
 RosterReport.lua
+Window.lua

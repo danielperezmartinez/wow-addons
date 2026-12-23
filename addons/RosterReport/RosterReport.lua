@@ -3,7 +3,8 @@
 -- reputations, quest log and completed quests. The data is saved in RosterReportDB (account-wide SavedVariables) to be read
 -- outside the game. The /roster export window shows all of it as JSON, ready to copy, so
 -- the file does not have to be fetched; scripts/rosterreport-json.lua in the repo makes
--- the same JSON from the saved file.
+-- the same JSON from the saved file. Window.lua shows bags, bank and mail inside the game,
+-- one tab per character (its settings are saved apart, in RosterReportUI).
 --
 -- Read only: it never moves items, takes mail or acts for the player. It only reads
 -- what the game shows the player, out of combat (scans asked for in combat wait for
@@ -51,7 +52,7 @@
 --       questsDone = { questID, ... } } },
 --     items = { [itemID] = { name, quality, classID, subclassID } } }
 
-local ADDON_NAME = ...
+local ADDON_NAME, ns = ...
 local FORMAT = 4
 -- Currencies read by ID as well, in case their row is hidden under a collapsed header:
 -- Merchant's Favor (WoW Forever, Durotar Supply and Logistics / Azeroth Commerce Authority).
@@ -63,6 +64,9 @@ local FLUSH_DELAY = 0.5     -- seconds to group bursts of events into one scan
 local db, char, charKey
 local bankOpen, mailOpen = false, false
 local dirty, flushPending = {}, false
+
+-- For Window.lua: the saved data (nil until loaded) and the current character's key.
+function ns.GetData() return db, charKey end
 
 local function p(msg) print("|cff66ccffRosterReport|r " .. tostring(msg)) end
 
@@ -293,6 +297,7 @@ local function mailSent()
   end
   c.seen.mailSent = time()
   p(("noted %d item(s) in %s's mail."):format(kinds, sent.to))
+  ns.RefreshWindow()
 end
 
 local function scanEquip()
@@ -666,6 +671,7 @@ local function flush()
       SCANS[kind]()
     end
   end
+  ns.RefreshWindow()
 end
 
 local function request(kind)
@@ -1110,6 +1116,8 @@ SlashCmdList.ROSTERREPORT = function(msg)
     p("not loaded yet.")
   elseif cmd == "" or cmd == "status" then
     printStatus()
+  elseif cmd == "window" then
+    ns.ToggleWindow()
   elseif cmd == "export" then
     toggleExport()
   elseif cmd == "debug" then
@@ -1120,12 +1128,13 @@ SlashCmdList.ROSTERREPORT = function(msg)
     elseif db.chars[rest] then
       db.chars[rest] = nil
       pruneItems()
+      ns.RefreshWindow()
       p("forgot " .. rest .. ".")
     else
       p("no character named " .. rest .. " (use the full name, as /roster shows it).")
     end
   else
-    p("/roster: status | export: copy window | forget <Name Surname> | debug")
+    p("/roster: status | window: inventories | export: copy window | forget <Name Surname> | debug")
   end
 end
 
@@ -1163,6 +1172,8 @@ end
 local function buildMenu(_, root)
   root:CreateTitle("RosterReport")
   root:CreateTitle("Datos")
+  commandItem(root, "Inventario de los personajes", "window",
+    "Abre o cierra la ventana con las bolsas, el banco y el correo de cada personaje. Puedes ponerle una tecla en Opciones > Atajos de teclado.")
   commandItem(root, "Ventana de exportar", "export",
     "Abre o cierra la ventana con todos los datos, lo mismo que el archivo guardado, para copiarlos con Ctrl+C.")
   commandItem(root, "Estado de los personajes", "",
@@ -1198,7 +1209,7 @@ end
 function RosterReport_OnAddonCompartmentEnter(_, button)
   GameTooltip:SetOwner(button or UIParent, "ANCHOR_LEFT")
   GameTooltip:SetText("RosterReport")
-  GameTooltip:AddLine("Clic: menú de comandos (exportar, estado, diagnóstico).", 1, 1, 1)
+  GameTooltip:AddLine("Clic: menú de comandos (inventario, exportar, estado, diagnóstico).", 1, 1, 1)
   GameTooltip:Show()
 end
 

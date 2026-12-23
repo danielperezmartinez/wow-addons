@@ -1,0 +1,5 @@
+<Bindings>
+  <Binding name="ROSTERREPORT_TOGGLE" header="ROSTERREPORT" category="ADDONS">
+    RosterReport_ToggleWindow()
+  </Binding>
+</Bindings>

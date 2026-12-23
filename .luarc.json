@@ -11,7 +11,12 @@
   "workspace.ignoreDir": [".claude", "results"],
   "diagnostics.globals": [
     "RosterReportDB",
+    "RosterReportUI",
     "RosterReportExportFrame",
+    "RosterReportWindow",
+    "RosterReport_ToggleWindow",
+    "BINDING_HEADER_ROSTERREPORT",
+    "BINDING_NAME_ROSTERREPORT_TOGGLE",
     "RosterReport_OnAddonCompartmentClick",
     "RosterReport_OnAddonCompartmentEnter",
     "RosterReport_OnAddonCompartmentLeave",
