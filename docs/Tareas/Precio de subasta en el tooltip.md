@@ -1,11 +1,11 @@
 ---
 Nombre: Precio de subasta en el tooltip
 Estado: En curso
-Resumen: Addon AuctionTools - el tooltip de los objetos muestra su precio más bajo en la subasta y hace cuánto se vio. Los precios se actualizan solos al visitar a un subastador. 0.1.0 escrita y simulada en local; pendiente de publicar y de probar en el juego.
-Decisiones: 2026-12-23. El usuario pide un addon propio (no instalar los publicados) solo con el precio en el tooltip, actualizado al visitar al subastador, y con un nombre genérico de subasta porque probablemente crezca con más funciones.
+Resumen: Addon AuctionTools - el tooltip de los objetos muestra su precio más bajo en la subasta y hace cuánto se vio. Los precios se actualizan solos al visitar a un subastador. 0.1.0 publicada y en uso en el juego. 0.2.0 - barra en la ventana de la subasta que dice si la lectura ha terminado; pendiente de publicar y de probar en el juego.
+Decisiones: 2026-12-23. El usuario pide un addon propio (no instalar los publicados) solo con el precio en el tooltip, actualizado al visitar al subastador, y con un nombre genérico de subasta porque probablemente crezca con más funciones. Tras probar la 0.1.0 no sabía si la lectura había terminado - aprueba una barra de estado con botón "Leer de nuevo", sin sonido y con el aspecto común ([[README#7. Un mismo aspecto en todo]]).
 Bloqueada: []
 Fecha de creación: 2026-12-23T00:00:00+01:00
-Última modificación: 2026-12-23T09:20:40+01:00
+Última modificación: 2026-12-23T10:05:46+01:00
 ---
 
 # Precio de subasta en el tooltip
@@ -51,6 +51,13 @@ No se ha encontrado nada que lo cubra.
 - **Sufijos aleatorios** ("del oso"): precio propio si se conoce; si no, "desde"
   el de la variante más barata.
 - **Tooltip**: precio por unidad y antigüedad. Sin precio conocido, sin línea.
+- **0.2.0, barra de estado** sobre la ventana de la subasta: leyendo (con el
+  número de objetos), al día, incompleta (con el motivo y "Leer de nuevo"),
+  antigua o sin leer. El juego no da el total: el avance se estima con la última
+  lectura completa. Leer de nuevo empieza de cero, porque otra búsqueda sustituye
+  a la del addon, y no lo hace solo para no borrar los resultados del jugador. El
+  chat solo avisa si se cierra la subasta a medias. Cuelga de
+  `AuctionHouseFrame` sin modificarlo.
 - SavedVariables `AuctionToolsDB`: solo precio y fecha por objeto; se borra lo no
   visto en 30 días. Sin datos de vendedores.
 
@@ -70,7 +77,14 @@ No se ha encontrado nada que lo cubra.
 - Lista de comprobación de [[normas]] repasada: solo API del juego; solo lee (no
   compra, puja, publica ni cancela); no evalúa valores secretos; sin mensajes a
   otros jugadores; el temporizador solo existe durante la actualización.
-- Pendiente: CI, publicación y prueba en el juego. Por confirmar en ella: que la
+- 0.1.0: CI del commit `1a14494` en verde; `latest` apunta a ese commit y
+  `versions.json` da AuctionTools 0.1.0 (2026-12-23).
+- Prueba en el juego del usuario (2026-12-23, en curso): los objetos que salían sin
+  precio era porque la lectura no había terminado.
+- 0.2.0: `luac5.1` OK, simulación local de todos los estados de la barra y lista de
+  [[normas]] repasada (solo interfaz propia; un temporizador de 20 s con la subasta
+  abierta) (2026-12-23). Pendiente: CI, publicación y prueba en el juego.
+- Por confirmar en el juego: que la
   búsqueda vacía devuelve toda la subasta, cuánto tarda, qué da `GetRealmName`,
   que el subastador neutral se detecta y que el sufijo del enlace coincide con el
   de la subasta.

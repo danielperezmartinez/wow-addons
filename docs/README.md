@@ -286,6 +286,18 @@ toque `addons/`, y antes de proponer un addon nuevo se evalúa contra ellas.
 - Motivo: en las primeras pruebas todo lo que el usuario necesitaba ya lo daba
   el juego (CDM frente a [[Tareas/CDMPlus|CDMPlus]]).
 
+### 7. Un mismo aspecto en todo
+
+- Todo lo visual propio (ventanas, barras, botones de los addons y el instalador)
+  usa el **mismo aspecto**: el de `tools/addon-updater/ui/theme.slint` (paneles
+  oscuros con textura, borde de bronce, títulos dorados, fuentes Marcellus y
+  Archivo Narrow). Decisión del usuario, 2026-12-23.
+- Cada addon con interfaz lleva su copia en `Theme.lua` y `media/` (los addons no
+  dependen unos de otros) y el resto de sus ficheros toma de ahí colores, fuentes
+  y texturas. Referencias: `LootRollAnchor` y `AuctionTools`.
+- Las líneas añadidas a elementos del juego (p. ej. un tooltip) siguen el estilo
+  del juego.
+
 ## Propósito del proyecto
 
 Addons propios para WoW Forever, de uso personal del usuario, publicados en un

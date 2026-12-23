@@ -3,13 +3,6 @@
 
 local _, ns = ...
 
-local function ageText(seen)
-  local minutes = math.max(0, math.floor((time() - seen) / 60))
-  if minutes < 60 then return ("hace %d min"):format(minutes) end
-  if minutes < 24 * 60 then return ("hace %d h"):format(math.floor(minutes / 60)) end
-  return ("hace %d d"):format(math.floor(minutes / (24 * 60)))
-end
-
 local function isSecret(value)
   return issecretvalue and issecretvalue(value)
 end
@@ -28,7 +21,7 @@ local function addLine(tooltip, label, side, itemID, suffix)
   local price, seen, exact = ns.GetPrice(market, itemID, suffix)
   if not price then return end
   tooltip:AddDoubleLine(
-    ("%s |cff808080(%s)|r"):format(label, ageText(seen)),
+    ("%s |cff808080(%s)|r"):format(label, ns.AgeText(seen)),
     (exact and "" or "desde ") .. GetMoneyString(price, true),
     0.4, 0.8, 1, 1, 1, 1)
 end

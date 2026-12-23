@@ -7,7 +7,8 @@
 -- stored too.
 --
 -- It only reads: it never buys, bids, posts or cancels. If the player searches for
--- something, the update stops and gives way.
+-- something, the update stops and gives way. The bar on the window (StatusBar.lua) tells
+-- how it goes; the chat only gets a warning when the window closes before the end.
 
 local _, ns = ...
 
@@ -22,17 +23,20 @@ local market        -- price list of the auction house that is open
 local batch = {}    -- lowest prices of the current search (see StoreResults)
 local scan          -- update in progress: { step, since, retries, count, ticker }
 local sending = false
+local problem       -- why the last update of this visit did not finish, if so
 
 local function setStep(step)
   scan.step = step
   scan.since = GetTime()
 end
 
-local function stopScan(message)
+-- reason: why it did not finish; nil when it did.
+local function stopScan(reason)
   if not scan then return end
   scan.ticker:Cancel()
   scan = nil
-  if message then ns.p(message) end
+  problem = reason
+  ns.RefreshStatusBar()
 end
 
 -- step "send" / "more": a request is due; "waitSend" / "waitMore": waiting for its answer.
@@ -52,7 +56,7 @@ local function tick()
   elseif GetTime() - scan.since > TIMEOUT then
     scan.retries = scan.retries + 1
     if scan.retries > MAX_RETRIES then
-      stopScan(("la subasta no responde; %d resultados guardados."):format(scan.count))
+      stopScan("la subasta no responde")
     else
       setStep(scan.step == "waitSend" and "send" or "more")
     end
@@ -69,15 +73,17 @@ local function onResults(results, isNewSearch)
   scan.count = isNewSearch and #results or scan.count + #results
   scan.retries = 0
   if C_AuctionHouse.HasFullBrowseResults() then
-    local count = scan.count
-    if count > 0 then
+    if scan.count > 0 then
       market.lastScan = time()
+      market.lastCount = scan.count
       ns.Prune(market)
+      stopScan()
+    else
+      stopScan("la subasta no ha dado resultados")
     end
-    stopScan(count > 0 and ("precios actualizados (%d resultados)."):format(count)
-      or "la subasta no ha devuelto ningún resultado.")
   else
     setStep("more")
+    ns.RefreshStatusBar()
   end
 end
 
@@ -85,24 +91,38 @@ function ns.StartScan()
   if not isOpen then ns.p("abre la subasta para actualizar los precios."); return end
   if scan then ns.p("ya se están actualizando los precios."); return end
   scan = { retries = 0, count = 0, ticker = C_Timer.NewTicker(TICK, tick) }
+  problem = nil
   setStep("send")
-  ns.p("actualizando precios de la subasta…")
+  ns.RefreshStatusBar()
 end
 
 function ns.ScanState()
-  return isOpen, scan and scan.step, scan and scan.count
+  local lastScan = market and market.lastScan or 0
+  return {
+    open = isOpen,
+    reading = scan ~= nil,
+    step = scan and scan.step,
+    count = scan and scan.count or 0,
+    problem = problem,
+    lastScan = lastScan,
+    lastCount = market and market.lastCount,
+    fresh = time() - lastScan < AUTO_INTERVAL,
+  }
 end
 
 -- Any search that is not ours comes from the player (or another addon): give way.
 local function onForeignSearch()
   if sending or not scan or scan.step == "send" then return end
-  stopScan("actualización interrumpida por otra búsqueda; los precios ya leídos quedan guardados.")
+  stopScan("la interrumpió otra búsqueda")
 end
 
 local function onOpen()
   isOpen = true
   market = ns.GetMarket(ns.MarketKey(ns.AuctioneerSide()), true)
   batch = {}
+  problem = nil
+  -- Next frame: the game may not have created its window yet.
+  C_Timer.After(0, function() if isOpen then ns.ShowStatusBar() end end)
   if not ns.db.auto or time() - market.lastScan < AUTO_INTERVAL then return end
   C_Timer.After(START_DELAY, function()
     if isOpen and not scan then ns.StartScan() end
@@ -112,7 +132,11 @@ end
 local function onClose()
   if not isOpen then return end -- the game may fire the event twice
   isOpen = false
-  stopScan("subasta cerrada antes de terminar; los precios ya leídos quedan guardados.")
+  if scan then
+    stopScan("se cerró la subasta")
+    ns.p("la subasta se cerró antes de terminar de leer los precios; los ya leídos quedan guardados.")
+  end
+  ns.HideStatusBar()
   market = nil
 end
 
@@ -136,7 +160,7 @@ function ns.InitScan()
     elseif event == "AUCTION_HOUSE_BROWSE_RESULTS_ADDED" then
       onResults(added, false)
     else
-      stopScan("la subasta ha dado un error; los precios ya leídos quedan guardados.")
+      stopScan("la subasta ha dado un error")
     end
   end)
 end

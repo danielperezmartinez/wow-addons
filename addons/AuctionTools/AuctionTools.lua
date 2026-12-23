@@ -1,7 +1,8 @@
 -- AuctionTools: auction house helpers. For now, one: the auction price in item tooltips.
 --
--- Files: Prices.lua (saved price list), Scan.lua (reads prices while the auction house is
--- open), Tooltip.lua (the tooltip line), this file (start-up, commands, menu).
+-- Files: Theme.lua (look), Prices.lua (saved price list), Scan.lua (reads prices while the
+-- auction house is open), StatusBar.lua (how the reading goes), Tooltip.lua (the tooltip
+-- line), this file (start-up, commands, menu).
 -- It only shows information: it never buys, bids, posts or cancels.
 -- Code in English; texts the player reads in Spanish.
 
@@ -21,10 +22,10 @@ loader:SetScript("OnEvent", function(self, _, name)
 end)
 
 local function printStatus()
-  local isOpen, step, count = ns.ScanState()
+  local s = ns.ScanState()
   p(("actualizar al abrir la subasta: %s · subasta abierta: %s · en curso: %s"):format(
-    ns.db.auto and "sí" or "no", isOpen and ("sí (%s)"):format(ns.AuctioneerSide() or "?") or "no",
-    step and ("%s, %d resultados"):format(step, count) or "no"))
+    ns.db.auto and "sí" or "no", s.open and ("sí (%s)"):format(ns.AuctioneerSide() or "?") or "no",
+    s.reading and ("%s, %d resultados"):format(s.step, s.count) or "no"))
   local any = false
   for key, market in pairs(ns.db.markets) do
     any = true

@@ -2,14 +2,16 @@
 ## Title: AuctionTools
 ## Notes: Shows the auction house price of items in their tooltip. Prices are updated when you visit an auctioneer. Read only. /auctiontools
 ## Author: wow-addons
-## Version: 0.1.0
+## Version: 0.2.0
 ## SavedVariables: AuctionToolsDB
 ## IconTexture: Interface\Icons\INV_Misc_Coin_01
 ## AddonCompartmentFunc: AuctionTools_OnAddonCompartmentClick
 ## AddonCompartmentFuncOnEnter: AuctionTools_OnAddonCompartmentEnter
 ## AddonCompartmentFuncOnLeave: AuctionTools_OnAddonCompartmentLeave
 
+Theme.lua
 Prices.lua
 Scan.lua
+StatusBar.lua
 Tooltip.lua
 AuctionTools.lua

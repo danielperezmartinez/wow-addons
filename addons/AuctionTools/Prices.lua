@@ -9,6 +9,7 @@
 --   auto = true,                      -- update when the auction house opens
 --   markets = { ["<realm>|<side>"] = {
 --     lastScan = <time()>,            -- last complete update
+--     lastCount = <number>,           -- results in that update (progress estimate)
 --     price = { [key] = copper },     -- key: itemID, or "itemID:suffix" for items with a
 --     seen  = { [key] = <time()> },   --   random suffix ("of the Bear"); the plain itemID
 --   } },                              --   then holds the cheapest of its variants
@@ -74,6 +75,14 @@ function ns.StoreResults(market, results, batch)
       if suffix ~= 0 then store(itemKey.itemID .. ":" .. suffix, price) end
     end
   end
+end
+
+function ns.AgeText(seen)
+  local minutes = math.max(0, math.floor((time() - seen) / 60))
+  if minutes < 1 then return "hace un momento" end
+  if minutes < 60 then return ("hace %d min"):format(minutes) end
+  if minutes < 24 * 60 then return ("hace %d h"):format(math.floor(minutes / 60)) end
+  return ("hace %d d"):format(math.floor(minutes / (24 * 60)))
 end
 
 function ns.Prune(market)
