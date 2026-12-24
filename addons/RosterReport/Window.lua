@@ -1,5 +1,5 @@
--- Window: what each character keeps in its bags, bank and mail, one tab per character,
--- to look at from any other character. Opened with a key (Bindings.xml: the player picks it
+-- Window: what each character keeps in its bags, bank and mail, and its professions with
+-- the recipes it knows (two views), one tab per character, to look at from any other. Opened with a key (Bindings.xml: the player picks it
 -- in the game's keybinding menu, none is set by default), /roster window or the addon menu.
 --
 -- It only shows what RosterReport.lua saved: totals per item, as last seen, with the date.
@@ -7,7 +7,8 @@
 --
 -- Its own settings (tab order, position) live in RosterReportUI, apart from
 -- RosterReportDB, so the data format and the export are not affected:
---   RosterReportUI = { order = { "First Surname", ... }, pos = { point, relPoint, x, y } }
+--   RosterReportUI = { order = { "First Surname", ... }, pos = { point, relPoint, x, y },
+--                      view = "items" or "skills" }
 
 local _, ns = ...
 local T = ns.Theme
@@ -16,15 +17,23 @@ local WIDTH, HEIGHT, PAD = 880, 600, 12
 local TITLE_H, SEARCH_H, SECTION_H = 36, 28, 26
 local TAB_W, TAB_H, TAB_GAP = 172, 48, 4
 local SLOT, SLOT_GAP = 40, 5
+local ROW_H, ROW_ICON, ROW_GAP = 28, 24, 10   -- recipes, in two columns
 local BAR_ROOM = 10                 -- right of a scroll area, for its bar
 local DRAG_REFRESH = 0.05           -- seconds between updates while a tab is dragged
 local INNER = WIDTH - 2 * PAD - TAB_W - BAR_ROOM - 8 - 2 * PAD - BAR_ROOM
 local COLUMNS = math.floor((INNER + SLOT_GAP) / (SLOT + SLOT_GAP))
 
+local ROW_W = (INNER - ROW_GAP) / 2
+
 local PLACES = {
   { key = "bags", title = "Bolsas", short = "bolsas" },
   { key = "bank", title = "Banco", short = "banco", never = "Abre el banco una vez con %s para verlo aquí." },
   { key = "mail", title = "Correo", short = "correo", never = "Abre el buzón una vez con %s para verlo aquí." },
+}
+
+local VIEWS = {
+  { key = "items", title = "Inventario" },
+  { key = "skills", title = "Profesiones" },
 }
 
 BINDING_HEADER_ROSTERREPORT = "RosterReport"
@@ -34,9 +43,13 @@ local window, search, summary, tabArea, content, nameText, classText, moneyText
 local tabs = {}                     -- character key -> its tab button
 local sections = {}                 -- place key -> its header and note
 local slots = {}                    -- item buttons, reused
+local skillHeaders, rows = {}, {}   -- profession headers and recipe buttons, reused
+local viewButtons = {}              -- view key -> its button
+local folded = {}                   -- profession name -> true while its recipes are hidden
 local selected, needle = nil, ""
 local order = {}                    -- character keys as shown
 local dragged, hovered
+local emptyText                     -- shown when a character has no professions
 
 ------------------------------------------------------------------------------------------
 -- Data helpers
@@ -57,10 +70,25 @@ local function plainText(s)
   return (s:gsub("\195[\128-\191]", ACCENTS):lower())
 end
 
+local function currentView() return settings().view == "skills" and "skills" or "items" end
+
+local function matchesText(name)
+  return needle == "" or name ~= nil and plainText(name):find(needle, 1, true) ~= nil
+end
+
 local function matches(db, id)
-  if needle == "" then return true end
-  local name = db.items[id] and db.items[id].name
-  return name ~= nil and plainText(name):find(needle, 1, true) ~= nil
+  return matchesText(db.items[id] and db.items[id].name)
+end
+
+-- How many recipes of a character match the search.
+local function countRecipes(db, c)
+  local n = 0
+  for _, entry in pairs(c.recipes or {}) do
+    for _, id in ipairs(entry.known) do
+      if db.recipes[id] and matchesText(db.recipes[id].name) then n = n + 1 end
+    end
+  end
+  return n
 end
 
 -- How many different items of a character match the search.
@@ -159,31 +187,72 @@ local function seenText(when)
 end
 
 ------------------------------------------------------------------------------------------
--- Item tooltip: the game's own, plus who has the item. Only for this window's items.
+-- Tooltips: the game's own, plus who has the item, or a recipe's reagents and who has
+-- them. Only for this window's buttons.
 ------------------------------------------------------------------------------------------
 
-local function addOwners(tooltip, id)
-  local db = ns.GetData()
-  local total, title = 0, false
+-- Who has an item in bags, bank or mail: { { key, count, places }, ... } in tab order, total.
+local function ownersOf(db, id)
+  local list, total = {}, 0
   for _, key in ipairs(order) do
-    local c, parts = db.chars[key], {}
+    local c, count, places = db.chars[key], 0, {}
     for _, place in ipairs(PLACES) do
-      local count = c and c[place.key] and c[place.key][id]
-      if count then
-        parts[#parts + 1] = place.short .. " " .. count
-        total = total + count
+      local n = c and c[place.key] and c[place.key][id]
+      if n then
+        places[#places + 1] = place.short .. " " .. n
+        count = count + n
       end
     end
-    if #parts > 0 then
-      if not title then
-        tooltip:AddLine(" ")
-        title = true
-      end
-      local color = classColor(c)
-      tooltip:AddDoubleLine(shortName(key), table.concat(parts, ", "), color[1], color[2], color[3], 1, 1, 1)
+    if count > 0 then
+      list[#list + 1] = { key = key, count = count, places = table.concat(places, ", ") }
+      total = total + count
     end
   end
-  if title then tooltip:AddDoubleLine("Total", tostring(total), 1, 0.82, 0, 1, 0.82, 0) end
+  return list, total
+end
+
+local function addOwners(tooltip, db, id)
+  local owners, total = ownersOf(db, id)
+  if #owners == 0 then return end
+  tooltip:AddLine(" ")
+  for _, owner in ipairs(owners) do
+    local color = classColor(db.chars[owner.key])
+    tooltip:AddDoubleLine(shortName(owner.key), owner.places, color[1], color[2], color[3], 1, 1, 1)
+  end
+  tooltip:AddDoubleLine("Total", tostring(total), 1, 0.82, 0, 1, 0.82, 0)
+end
+
+local function addReagents(tooltip, db, recipe)
+  if #recipe.reagents == 0 then return end
+  local gold, muted = T.color.gold, T.color.textMuted
+  tooltip:AddLine(" ")
+  tooltip:AddDoubleLine("Materiales", "Entre todos", gold[1], gold[2], gold[3], gold[1], gold[2], gold[3])
+  local times
+  for _, reagent in ipairs(recipe.reagents) do
+    local owners, total = ownersOf(db, reagent.id)
+    local item = db.items[reagent.id]
+    local color = total >= reagent.count and T.color.good or T.color.bad
+    tooltip:AddDoubleLine(("%d x %s"):format(reagent.count, item and item.name or "objeto " .. reagent.id),
+      tostring(total), 1, 1, 1, color[1], color[2], color[3])
+    local who = {}
+    for _, owner in ipairs(owners) do who[#who + 1] = shortName(owner.key) .. " " .. owner.count end
+    if #who > 0 then
+      tooltip:AddLine("   " .. table.concat(who, ", "), muted[1], muted[2], muted[3], true)
+    end
+    local enough = math.floor(total / reagent.count)
+    times = times and math.min(times, enough) or enough
+  end
+  if times > 0 then
+    tooltip:AddDoubleLine("Con todo se puede hacer", times == 1 and "1 vez" or times .. " veces",
+      gold[1], gold[2], gold[3], gold[1], gold[2], gold[3])
+  end
+end
+
+local function addExtra(tooltip, button)
+  local db = ns.GetData()
+  local recipe = button.recipeID and db.recipes[button.recipeID]
+  if recipe then addReagents(tooltip, db, recipe) end
+  if button.itemID then addOwners(tooltip, db, button.itemID) end
 end
 
 local processed = false
@@ -191,21 +260,25 @@ if TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall and Enum.Too
   processed = true
   -- Called again if the game rebuilds the tooltip once the item has loaded.
   TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, function(tooltip)
-    if hovered and tooltip == GameTooltip and tooltip:GetOwner() == hovered then
-      addOwners(tooltip, hovered.itemID)
+    if hovered and hovered.itemID and tooltip == GameTooltip and tooltip:GetOwner() == hovered then
+      addExtra(tooltip, hovered)
     end
   end)
 end
 
+-- For item buttons (itemID) and recipe buttons (recipeID, and itemID when it makes one).
 local function slotEnter(slot)
   hovered = slot
   GameTooltip:SetOwner(slot, "ANCHOR_RIGHT")
-  if GameTooltip.SetItemByID then
+  if not slot.itemID then
+    local recipe = ns.GetData().recipes[slot.recipeID]
+    GameTooltip:SetText(recipe and recipe.name or "?", 1, 1, 1)
+  elseif GameTooltip.SetItemByID then
     GameTooltip:SetItemByID(slot.itemID)
   else
     GameTooltip:SetHyperlink("item:" .. slot.itemID)
   end
-  if not processed then addOwners(GameTooltip, slot.itemID) end
+  if not (processed and slot.itemID) then addExtra(GameTooltip, slot) end
   GameTooltip:Show()
 end
 
@@ -236,16 +309,15 @@ local function getSlot(index)
   return slot
 end
 
-local function drawContent(db, currentKey)
-  local c = db.chars[selected]
-  T.SetColor(nameText, classColor(c))
-  nameText:SetText(selected)
-  classText:SetText(("%s, nivel %s"):format(c.className or c.class or "?", tostring(c.level or "?")))
-  moneyText:SetText(c.money and GetMoneyString(c.money, true) or "")
+local function hideFrom(pool, first)
+  for i = first, #pool do pool[i]:Hide() end
+end
 
+local function drawItems(db, c, currentKey)
   local y, used = 0, 0
   for _, place in ipairs(PLACES) do
     local section = sections[place.key]
+    section:Show()
     section:SetPoint("TOPLEFT", 0, -y)
     y = y + SECTION_H + 8
 
@@ -277,8 +349,190 @@ local function drawContent(db, currentKey)
     end
     y = y + math.ceil(#list / COLUMNS) * (SLOT + SLOT_GAP) + 6
   end
-  for i = used + 1, #slots do slots[i]:Hide() end
-  content:SetContentHeight(y)
+  hideFrom(slots, used + 1)
+  return y
+end
+
+local function getSkillHeader(index)
+  local header = skillHeaders[index]
+  if header then return header end
+  header = CreateFrame("Button", nil, content.child)
+  header:SetSize(INNER, SECTION_H)
+  T.Gradient(T.Bordered(header, T.color.sectionBorder, 1), T.fill.section)
+  header.sign = T.Text(header, T.size.title, T.color.gold, "numbers")
+  header.sign:SetPoint("CENTER", header, "LEFT", 14, 0)
+  header.title = T.Text(header, T.size.text + 1, T.color.gold)
+  header.title:SetPoint("LEFT", 26, 0)
+  header.bar = T.Bar(header)
+  header.bar:SetSize(150, 18)
+  header.bar:SetPoint("RIGHT", -4, 0)
+  header.info = T.Text(header, T.size.small, T.color.textMuted)
+  header.info:SetPoint("RIGHT", header.bar, "LEFT", -12, 0)
+  header.note = T.Text(header, T.size.text, T.color.textMuted)
+  header.note:SetPoint("TOPLEFT", header, "BOTTOMLEFT", 10, -8)
+  header:SetScript("OnClick", function(self)
+    if not self.foldable then return end
+    folded[self.name] = not folded[self.name] or nil
+    ns.RefreshWindow()
+  end)
+  skillHeaders[index] = header
+  return header
+end
+
+local function getRow(index)
+  local row = rows[index]
+  if row then return row end
+  row = CreateFrame("Button", nil, content.child)
+  row:SetSize(ROW_W, ROW_H)
+  row.hover = row:CreateTexture(nil, "BACKGROUND")
+  row.hover:SetAllPoints()
+  row.hover:SetColorTexture(unpack(T.color.rowHover))
+  row.hover:Hide()
+  row.icon = row:CreateTexture(nil, "ARTWORK")
+  row.icon:SetSize(ROW_ICON, ROW_ICON)
+  row.icon:SetPoint("LEFT", 2, 0)
+  row.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+  row.name = T.Text(row, T.size.text, T.color.text)
+  row.name:SetPoint("LEFT", ROW_ICON + 10, 0)
+  row.name:SetWidth(ROW_W - ROW_ICON - 14)
+  row.name:SetJustifyH("LEFT")
+  row:SetScript("OnEnter", function(self)
+    self.hover:Show()
+    slotEnter(self)
+  end)
+  row:SetScript("OnLeave", function(self)
+    self.hover:Hide()
+    slotLeave()
+  end)
+  rows[index] = row
+  return row
+end
+
+-- The professions of a character, in the game's order, each with its recipes as last read
+-- (nil if never). Recipes that match none of its professions go last on their own.
+local function professionsOf(c)
+  local list, placed = {}, {}
+  for _, prof in ipairs(c.professions or {}) do
+    local mine
+    for skillLine, entry in pairs(c.recipes or {}) do
+      if not placed[skillLine] and ns.ProfessionOf({ prof }, skillLine, entry.name) then
+        placed[skillLine] = true
+        mine = entry
+        break
+      end
+    end
+    list[#list + 1] = { name = prof.name, rank = prof.rank, max = prof.max, recipes = mine }
+  end
+  for skillLine, entry in pairs(c.recipes or {}) do
+    if not placed[skillLine] then list[#list + 1] = { name = entry.name or "?", recipes = entry } end
+  end
+  return list
+end
+
+-- The matching recipes, by name.
+local function sortedRecipes(db, known)
+  local list = {}
+  for _, id in ipairs(known) do
+    if db.recipes[id] and matchesText(db.recipes[id].name) then list[#list + 1] = id end
+  end
+  table.sort(list, function(a, b)
+    local x, y = plainText(db.recipes[a].name or ""), plainText(db.recipes[b].name or "")
+    if x ~= y then return x < y end
+    return a < b
+  end)
+  return list
+end
+
+local function recipeIcon(recipe)
+  if recipe.item then return itemIcon(recipe.item) end
+  return recipe.icon or "Interface\\Icons\\INV_Misc_QuestionMark"
+end
+
+local function drawSkills(db, c)
+  local y, used = 0, 0
+  local list = professionsOf(c)
+  for index, prof in ipairs(list) do
+    local header, entry = getSkillHeader(index), prof.recipes
+    local known = entry and entry.known or {}
+    local shown = sortedRecipes(db, known)
+    -- A search opens every profession.
+    local open = needle ~= "" or not folded[prof.name]
+    header.name = prof.name
+    header.foldable = #known > 0
+    header:SetPoint("TOPLEFT", 0, -y)
+    header.sign:SetText(#known > 0 and (open and "-" or "+") or "")
+    header.title:SetText(prof.name)
+    header.bar:SetShown(prof.rank ~= nil)
+    if prof.rank then
+      header.bar:Set(("%d / %s"):format(prof.rank, tostring(prof.max or "?")),
+        prof.max and prof.max > 0 and math.min(prof.rank / prof.max, 1) or 0)
+    end
+    header.info:SetText(#known > 0 and ("%d %s · %s"):format(#known, #known == 1 and "receta" or "recetas",
+      seenText(entry.seen)) or "")
+    header:Show()
+    y = y + SECTION_H + 8
+
+    local note
+    if not entry then
+      note = ("Para ver sus recetas, abre esta profesión una vez con %s."):format(firstName(selected))
+    elseif #known == 0 then
+      note = "Sin recetas."
+    elseif open and #shown == 0 then
+      note = "Ninguna receta coincide."
+    end
+    header.note:SetShown(note ~= nil)
+    if note then
+      header.note:SetText(note)
+      y = y + 24
+    end
+    if open then
+      local perColumn = math.ceil(#shown / 2)
+      for i, id in ipairs(shown) do
+        used = used + 1
+        local row, recipe = getRow(used), db.recipes[id]
+        local column = i > perColumn and 1 or 0
+        local item = recipe.item and db.items[recipe.item]
+        row.recipeID, row.itemID = id, recipe.item
+        row:ClearAllPoints()
+        row:SetPoint("TOPLEFT", column * (ROW_W + ROW_GAP), -(y + (i - 1 - column * perColumn) * ROW_H))
+        row.icon:SetTexture(recipeIcon(recipe))
+        row.name:SetText((recipe.name or "?") .. (recipe.makes and " x" .. recipe.makes or ""))
+        T.SetColor(row.name, item and (item.quality or 1) > 1 and qualityColor(item.quality) or T.color.text)
+        row:Show()
+      end
+      y = y + perColumn * ROW_H
+    end
+    y = y + 6
+  end
+  hideFrom(skillHeaders, #list + 1)
+  hideFrom(rows, used + 1)
+  emptyText:SetShown(#list == 0)
+  return y
+end
+
+local function drawContent(db, currentKey)
+  local c = db.chars[selected]
+  T.SetColor(nameText, classColor(c))
+  nameText:SetText(selected)
+  classText:SetText(("%s, nivel %s"):format(c.className or c.class or "?", tostring(c.level or "?")))
+  moneyText:SetText(c.money and GetMoneyString(c.money, true) or "")
+  if currentView() == "skills" then
+    hideFrom(slots, 1)
+    for _, section in pairs(sections) do section:Hide() end
+    content:SetContentHeight(drawSkills(db, c))
+  else
+    hideFrom(rows, 1)
+    hideFrom(skillHeaders, 1)
+    emptyText:Hide()
+    content:SetContentHeight(drawItems(db, c, currentKey))
+  end
+end
+
+local function paintView(button, over)
+  local on = button.key == currentView()
+  T.Gradient(button.bg, on and T.fill.tabSelected or over and T.fill.tabHover or T.fill.tab)
+  button:SetEdge(on and T.color.frameLight or T.color.divider)
+  T.SetColor(button.label, on and T.color.gold or T.color.textMuted)
 end
 
 local function placeTabs()
@@ -369,10 +623,10 @@ local function getTab(key)
 end
 
 local function drawTabs(db)
-  local owners = 0
+  local owners, skills = 0, currentView() == "skills"
   for _, key in ipairs(order) do
     local c, tab = db.chars[key], getTab(key)
-    local hits = needle ~= "" and countMatches(db, c) or 0
+    local hits = needle ~= "" and (skills and countRecipes or countMatches)(db, c) or 0
     if hits > 0 then owners = owners + 1 end
     T.SetColor(tab.name, classColor(c))
     tab.name:SetText(shortName(key))
@@ -389,9 +643,9 @@ local function drawTabs(db)
   if needle == "" then
     summary:SetText("Arrastra las pestañas para cambiar su orden")
   elseif owners == 0 then
-    summary:SetText("No lo tiene ningún personaje")
+    summary:SetText(skills and "No lo sabe hacer ningún personaje" or "No lo tiene ningún personaje")
   else
-    summary:SetText(("Lo tienen %d de %d personajes"):format(owners, #order))
+    summary:SetText((skills and "Lo saben hacer %d de %d personajes" or "Lo tienen %d de %d personajes"):format(owners, #order))
   end
 end
 
@@ -405,6 +659,7 @@ function ns.RefreshWindow()
     selected = currentKey and db.chars[currentKey] and currentKey or order[1]
   end
   if not selected then return end
+  for _, button in pairs(viewButtons) do paintView(button) end
   drawTabs(db)
   drawContent(db, currentKey)
   -- The item under the pointer may have changed place.
@@ -438,6 +693,25 @@ local function createSearch(parent)
   end)
   search:SetScript("OnEnterPressed", search.ClearFocus)
   search:SetScript("OnEscapePressed", search.ClearFocus)
+end
+
+local function createViewButton(index, view)
+  local button = CreateFrame("Button", nil, window)
+  button.key = view.key
+  button:SetSize(110, SEARCH_H)
+  button:SetPoint("LEFT", search, "RIGHT", 12 + (index - 1) * 114, 0)
+  T.Bordered(button, T.color.divider, 1)
+  button.label = T.Text(button, T.size.text + 1, T.color.textMuted)
+  button.label:SetPoint("CENTER")
+  button.label:SetText(view.title)
+  button:SetScript("OnClick", function()
+    settings().view = view.key
+    content:ScrollToTop()
+    ns.RefreshWindow()
+  end)
+  button:SetScript("OnEnter", function() paintView(button, true) end)
+  button:SetScript("OnLeave", function() paintView(button) end)
+  viewButtons[view.key] = button
 end
 
 local function createSection(place)
@@ -478,7 +752,7 @@ local function create()
   T.Well(bar, T.color.header, T.color.divider)
   local title = T.Text(bar, T.size.title, T.color.gold)
   title:SetPoint("CENTER")
-  title:SetText("Inventario de tus personajes")
+  title:SetText("Tus personajes")
   bar:EnableMouse(true)
   bar:RegisterForDrag("LeftButton")
   bar:SetScript("OnDragStart", function() window:StartMoving() end)
@@ -490,6 +764,7 @@ local function create()
   T.CloseButton(bar, function() window:Hide() end):SetPoint("RIGHT", -7, 0)
 
   createSearch(window)
+  for i, view in ipairs(VIEWS) do createViewButton(i, view) end
   summary = T.Text(window, T.size.text, T.color.textMuted)
   summary:SetPoint("RIGHT", window, "TOPRIGHT", -PAD, -(TITLE_H + 10 + SEARCH_H / 2))
 
@@ -515,6 +790,10 @@ local function create()
   content:SetSize(INNER, HEIGHT - top - PAD - 42 - PAD)
   content.child:SetWidth(INNER)
   for _, place in ipairs(PLACES) do createSection(place) end
+  emptyText = T.Text(content.child, T.size.text, T.color.textMuted)
+  emptyText:SetPoint("TOPLEFT", 10, -8)
+  emptyText:SetText("Este personaje no tiene profesiones.")
+  emptyText:Hide()
 
   window:SetScript("OnShow", ns.RefreshWindow)
   window:SetScript("OnHide", function()

@@ -19,7 +19,7 @@ Normas obligatorias (anti-baneo): [docs/normas.md](docs/normas.md).
 Addons:
 
 - `RaidStyleFrames` — aspecto de marco de banda para los marcos de jugador, mascota, objetivo y objetivo del objetivo. Solo visual. `/rsf`.
-- `RosterReport` — anota lo que cada personaje lleva en bolsas, banco, correo y equipo, para verlo desde cualquier otro (ventana con una pestaña por personaje, con tecla asignable) y para usarlo fuera del juego. Solo lectura. `/roster`.
+- `RosterReport` — anota lo que cada personaje lleva en bolsas, banco, correo y equipo, y sus profesiones y recetas, para verlo desde cualquier otro (ventana con una pestaña por personaje, con tecla asignable) y para usarlo fuera del juego. Solo lectura. `/roster`.
 - `AuctionTools` — precio de la subasta en el tooltip de los objetos; se actualiza al visitar a un subastador. Solo lectura. `/subasta`.
 
 ## Enlazar con el juego

@@ -1,9 +1,9 @@
 -- RosterReport: records, for each character of the account, what it keeps in its bags, bank,
--- mailbox and equipped gear, plus its class, level, gold, professions, currencies and
+-- mailbox and equipped gear, plus its class, level, gold, professions, recipes, currencies and
 -- reputations, quest log and completed quests. The data is saved in RosterReportDB (account-wide SavedVariables) to be read
 -- outside the game. The /roster export window shows all of it as JSON, ready to copy, so
 -- the file does not have to be fetched; scripts/rosterreport-json.lua in the repo makes
--- the same JSON from the saved file. Window.lua shows bags, bank and mail inside the game,
+-- the same JSON from the saved file. Window.lua shows bags, bank, mail and recipes in the game,
 -- one tab per character (its settings are saved apart, in RosterReportUI).
 --
 -- Read only: it never moves items, takes mail or acts for the player. It only reads
@@ -23,15 +23,17 @@
 --     (with each objective's progress): at login and when they change. Only the rows the game lists are read; the addon never expands or
 --     collapses the player's headers, so rows under a header the player collapsed are left
 --     out until it is expanded again (/roster debug counts them);
+--   * recipes the character knows, with their reagents: only while the window of that
+--     profession is open (the character's own, not a linked or guild one);
 --   * completed quests (IDs only, no names): at login and when a quest is turned in.
 -- Only totals per item and place are kept (no slots). Item names come from the item
 -- link (or GetInboxItem), so they are in the client's language, as are currency,
 -- faction and rank names.
 --
 -- Data format (bump FORMAT on any change; readers check RosterReportDB.v):
---   RosterReportDB = { v = 3,
+--   RosterReportDB = { v = 5,
 --     chars = { ["First Surname"] = { class, className, level, faction, money,
---       professions = { { name, rank, max }, ... },
+--       professions = { { name, rank, max, id }, ... },   -- v5: id, the skill line
 --       seen = { bags = epoch, bank = epoch, mail = epoch, equip = epoch,
 --                mailSent = epoch,     -- v2: last time an own character mailed it items
 --                currencies = epoch, reputations = epoch,     -- v3
@@ -49,11 +51,16 @@
 --       quests = { [questID] = { title, level, header, complete, failed, daily, weekly,
 --                                objectives = { { text, type, have, need, done }, ... } } },
 --       -- v4; IDs of every quest turned in, sorted (the game gives no names for them):
---       questsDone = { questID, ... } } },
---     items = { [itemID] = { name, quality, classID, subclassID } } }
+--       questsDone = { questID, ... },
+--       -- v5; recipes the character knows, by profession (skill line ID), each as last read:
+--       recipes = { [skillLine] = { name, seen = epoch, known = { recipeID, ... } } } } },
+--     items = { [itemID] = { name, quality, classID, subclassID } },
+--     -- v5; every recipe some character knows. item and makes (how many, when not 1) are
+--     -- absent when it makes no item (enchantments), which have an icon instead:
+--     recipes = { [recipeID] = { name, item, makes, icon, reagents = { { id, count }, ... } } } }
 
 local ADDON_NAME, ns = ...
-local FORMAT = 4
+local FORMAT = 5
 -- Currencies read by ID as well, in case their row is hidden under a collapsed header:
 -- Merchant's Favor (WoW Forever, Durotar Supply and Logistics / Azeroth Commerce Authority).
 local WATCHED_CURRENCIES = { 3402 }
@@ -161,7 +168,17 @@ local function noteItem(id, link, name, quality)
     waitingNames[id] = nil
   elseif not item.name and C_Item and C_Item.GetItemNameByID then
     local known = plainString(C_Item.GetItemNameByID(id))
-    if known then item.name = known else waitingNames[id] = true end
+    if known then
+      item.name = known
+    else
+      waitingNames[id] = true
+      -- Asks the game to load it (an item never seen, such as a reagent); it answers
+      -- with GET_ITEM_INFO_RECEIVED.
+      if C_Item.GetItemInfo then pcall(C_Item.GetItemInfo, id) end
+    end
+  end
+  if not quality and not item.quality and C_Item and C_Item.GetItemQualityByID then
+    quality = plainNumber(C_Item.GetItemQualityByID(id))
   end
   if quality then item.quality = quality end
   if not item.classID and C_Item and C_Item.GetItemInfoInstant then
@@ -177,8 +194,9 @@ local function nameLoaded(id)
   if not (waitingNames[id] and db.items[id] and C_Item and C_Item.GetItemNameByID) then return end
   local name = plainString(C_Item.GetItemNameByID(id))
   if name then
-    db.items[id].name = name
     waitingNames[id] = nil
+    noteItem(id, nil, name)
+    return true
   end
 end
 
@@ -325,9 +343,12 @@ local function readProfessions()
     for i = 1, 5 do
       local index = plainNumber(indexes[i])
       if index then
-        local name, _, rank, max = GetProfessionInfo(index)
+        local name, _, rank, max, _, _, skillLine = GetProfessionInfo(index)
         name = plainString(name)
-        if name then list[#list + 1] = { name = name, rank = plainNumber(rank), max = plainNumber(max) } end
+        if name then
+          list[#list + 1] = { name = name, rank = plainNumber(rank), max = plainNumber(max),
+            id = plainNumber(skillLine) }
+        end
       end
     end
     return list, "GetProfessions"
@@ -348,6 +369,26 @@ local function readProfessions()
   return list, "none"
 end
 
+-- The profession of a list that a skill line belongs to, by ID or, without it, by name.
+local function professionOf(list, skillLine, name)
+  for _, prof in ipairs(list or {}) do
+    if prof.id == skillLine or prof.name == name then return prof end
+  end
+end
+ns.ProfessionOf = professionOf
+
+-- Drops the recipes of a profession the character has unlearned. Only those that were
+-- matched to a profession when they were read (entry.name is then that profession's), and
+-- never on an empty list, which may just not be ready.
+local function dropUnlearned()
+  if #char.professions == 0 then return end
+  for skillLine, entry in pairs(char.recipes) do
+    if not entry.unlisted and not professionOf(char.professions, skillLine, entry.name) then
+      char.recipes[skillLine] = nil
+    end
+  end
+end
+
 local function scanInfo()
   local className, classFile = UnitClass("player")
   char.class = plainString(classFile) or char.class
@@ -356,6 +397,79 @@ local function scanInfo()
   char.faction = plainString((UnitFactionGroup("player"))) or char.faction
   char.money = plainNumber(GetMoney()) or char.money
   char.professions = (readProfessions())
+  dropUnlearned()
+end
+
+local TradeSkill = C_TradeSkillUI
+local BASIC_REAGENT = Enum and Enum.CraftingReagentType and Enum.CraftingReagentType.Basic or 1
+
+local function tradeCall(name, ...)
+  local f = TradeSkill and TradeSkill[name]
+  if not f then return end
+  local ok, value = pcall(f, ...)
+  if ok then return plain(value) end
+end
+
+-- The profession whose window is open: skill line and name. Nil when none is, or when it
+-- shows someone else's recipes (a chat link, the guild's, a crafting NPC).
+local function openProfession()
+  if tradeCall("IsTradeSkillLinked") or tradeCall("IsTradeSkillGuild") or tradeCall("IsNPCCrafting") then return end
+  local info = tradeCall("GetBaseProfessionInfo")
+  if type(info) ~= "table" then return end
+  local skillLine = plainNumber(info.professionID)
+  if skillLine and skillLine > 0 then return skillLine, plainString(info.professionName) end
+end
+
+local recipeRead = {}       -- recipeID -> true once its reagents were read in this session
+
+-- Notes what a recipe makes and needs in the shared dictionary. Reagents that are not
+-- items (currencies) and optional ones are left out.
+local function noteRecipe(id, info)
+  if recipeRead[id] and db.recipes[id] then return end
+  local recipe = { name = plainString(info.name), reagents = {} }
+  local schematic = tradeCall("GetRecipeSchematic", id, false)
+  if type(schematic) == "table" then
+    recipe.name = recipe.name or plainString(schematic.name)
+    recipe.item = itemID(schematic.outputItemID)
+    local makes = plainNumber(schematic.quantityMin)
+    if recipe.item and makes and makes > 1 then recipe.makes = makes end
+    for _, slot in ipairs(schematic.reagentSlotSchematics or {}) do
+      local reagent = plainNumber(slot.reagentType) == BASIC_REAGENT and slot.reagents and slot.reagents[1]
+      local item = reagent and itemID(reagent.itemID)
+      if item then
+        recipe.reagents[#recipe.reagents + 1] = { id = item, count = plainNumber(slot.quantityRequired) or 1 }
+        noteItem(item)
+      end
+    end
+    recipeRead[id] = true
+  end
+  if recipe.item then
+    noteItem(recipe.item)
+  else
+    recipe.icon = plainNumber(info.icon)
+  end
+  db.recipes[id] = recipe
+end
+
+local function scanRecipes()
+  local skillLine, name = openProfession()
+  local ids = skillLine and tradeCall("GetAllRecipeIDs")
+  if type(ids) ~= "table" or #ids == 0 then return end    -- closed, or not loaded yet
+  local known = {}
+  for _, id in ipairs(ids) do
+    id = plainNumber(id)
+    local info = id and tradeCall("GetRecipeInfo", id)
+    if type(info) == "table" and plain(info.learned) == true then
+      known[#known + 1] = id
+      noteRecipe(id, info)
+    end
+  end
+  local old = char.recipes[skillLine]
+  if #known == 0 and old and #old.known > 0 then return end
+  table.sort(known)
+  local prof = professionOf(char.professions, skillLine, name)
+  char.recipes[skillLine] = { name = prof and prof.name or name, seen = time(), known = known,
+    unlisted = not prof or nil }
 end
 
 -- Rows hidden under headers the player collapsed, from the last scan (for /roster).
@@ -658,8 +772,10 @@ local function questTurnedIn(id)
 end
 
 local SCANS = { info = scanInfo, bags = scanBags, bank = scanBank, mail = scanMail, equip = scanEquip,
-  currencies = scanCurrencies, reputations = scanReputations, quests = scanQuests, questsDone = scanQuestsDone }
-local ORDER = { "info", "bags", "bank", "mail", "equip", "currencies", "reputations", "quests", "questsDone" }
+  currencies = scanCurrencies, reputations = scanReputations, quests = scanQuests, questsDone = scanQuestsDone,
+  recipes = scanRecipes }
+local ORDER = { "info", "bags", "bank", "mail", "equip", "currencies", "reputations", "quests", "questsDone",
+  "recipes" }
 
 local function flush()
   flushPending = false
@@ -674,12 +790,16 @@ local function flush()
   ns.RefreshWindow()
 end
 
-local function request(kind)
-  dirty[kind] = true
+local function redrawSoon()
   if not flushPending then
     flushPending = true
     C_Timer.After(FLUSH_DELAY, flush)
   end
+end
+
+local function request(kind)
+  dirty[kind] = true
+  redrawSoon()
 end
 
 ------------------------------------------------------------------------------------------
@@ -691,6 +811,7 @@ local function initDB()
   db = RosterReportDB
   if type(db.chars) ~= "table" then db.chars = {} end
   if type(db.items) ~= "table" then db.items = {} end
+  if type(db.recipes) ~= "table" then db.recipes = {} end
   db.v = FORMAT
   -- Earlier versions could store item ID 0 (an empty equipment slot, 0.1.0) or a count
   -- of 0 (the ammo slot, up to 0.2.0): drop both.
@@ -707,14 +828,26 @@ local function initDB()
   db.items[0] = nil
 end
 
--- Drops dictionary entries no character holds any more, to keep the file small.
+-- Drops items no character holds (nor needs for a recipe) and recipes none knows any more, to keep the file small.
 local function pruneItems()
-  local used = {}
+  local used, known = {}, {}
   for _, c in pairs(db.chars) do
+    for _, entry in pairs(c.recipes or {}) do
+      for _, id in ipairs(entry.known) do known[id] = true end
+    end
     for _, place in ipairs(PLACES) do
       if type(c[place]) == "table" then
         for id in pairs(c[place]) do used[id] = true end
       end
+    end
+  end
+  for id, recipe in pairs(db.recipes) do
+    if known[id] then
+      if recipe.item then used[recipe.item] = true end
+      for _, reagent in ipairs(recipe.reagents) do used[reagent.id] = true end
+    else
+      db.recipes[id] = nil
+      recipeRead[id] = nil
     end
   end
   for id in pairs(db.items) do
@@ -746,6 +879,7 @@ local function start(key, firstOnly)
   if type(c.reputations) ~= "table" then c.reputations = {} end
   if type(c.quests) ~= "table" then c.quests = {} end
   if type(c.questsDone) ~= "table" then c.questsDone = {} end
+  if type(c.recipes) ~= "table" then c.recipes = {} end
   db.chars[key] = c
   char = c
   -- A copy of this character saved under its first name only (surname not ready in an
@@ -762,6 +896,7 @@ local function start(key, firstOnly)
     "PLAYER_EQUIPMENT_CHANGED",
     "PLAYER_LEVEL_UP", "PLAYER_MONEY", "SKILL_LINES_CHANGED", "PLAYER_REGEN_ENABLED",
     "CURRENCY_DISPLAY_UPDATE", "UPDATE_FACTION", "QUEST_LOG_UPDATE", "QUEST_TURNED_IN",
+    "TRADE_SKILL_SHOW", "TRADE_SKILL_LIST_UPDATE", "TRADE_SKILL_DATA_SOURCE_CHANGED",
     "GET_ITEM_INFO_RECEIVED", "PLAYER_LOGOUT" }) do
     pcall(frame.RegisterEvent, frame, event)
   end
@@ -852,11 +987,14 @@ frame:SetScript("OnEvent", function(_, event, arg1)
     questTurnedIn(arg1)
     request("quests")
     request("questsDone")
+  elseif event == "TRADE_SKILL_SHOW" or event == "TRADE_SKILL_LIST_UPDATE"
+    or event == "TRADE_SKILL_DATA_SOURCE_CHANGED" then
+    request("recipes")
   elseif event == "PLAYER_REGEN_ENABLED" then
     if next(dirty) then flush() end
   elseif event == "GET_ITEM_INFO_RECEIVED" then
     local id = plainNumber(arg1)
-    if id then nameLoaded(id) end
+    if id and nameLoaded(id) then redrawSoon() end
   elseif event == "PLAYER_LOGOUT" then
     pruneItems()
   end
@@ -879,7 +1017,7 @@ local function sortedKeys(t, less)
   return keys
 end
 
-local ALWAYS_ARRAY = { professions = true, objectives = true, questsDone = true }
+local ALWAYS_ARRAY = { professions = true, objectives = true, questsDone = true, known = true, reagents = true }
 local JSON_ESCAPES = { ['"'] = '\\"', ["\\"] = "\\\\", ["\n"] = "\\n", ["\r"] = "\\r", ["\t"] = "\\t" }
 
 local function jsonString(s)
@@ -1018,6 +1156,11 @@ local function printStatus()
         and (" +%d collapsed header(s)"):format(collapsedRows[kind]) or ""
       parts[#parts + 1] = seen and ("%s %d%s"):format(kind, countItems(c[kind]), hidden) or (kind .. " never")
     end
+    local recipes, opened = 0, 0
+    for _, entry in pairs(c.recipes or {}) do
+      recipes, opened = recipes + #entry.known, opened + 1
+    end
+    parts[#parts + 1] = opened > 0 and ("recipes %d (%d profession(s))"):format(recipes, opened) or "recipes never"
     p(("%s%s, %s %s: %s"):format(key, key == charKey and " (you)" or "", tostring(c.level or "?"),
       c.className or c.class or "?", table.concat(parts, ", ")))
   end
@@ -1045,6 +1188,15 @@ local function printDebug()
     names[#names + 1] = ("%s %s/%s"):format(prof.name, tostring(prof.rank), tostring(prof.max))
   end
   p(("professions via %s: %s"):format(via, #names > 0 and table.concat(names, ", ") or "none"))
+  local trade = {}
+  for _, name in ipairs({ "GetBaseProfessionInfo", "GetAllRecipeIDs", "GetRecipeInfo", "GetRecipeSchematic" }) do
+    if TradeSkill and TradeSkill[name] then trade[#trade + 1] = name end
+  end
+  local skillLine, skillName = openProfession()
+  local ids = tradeCall("GetAllRecipeIDs")
+  p(("recipe API: %s; open: %s %s, %s recipe IDs, %d recipes noted"):format(
+    #trade > 0 and table.concat(trade, ", ") or "none", tostring(skillLine), tostring(skillName),
+    type(ids) == "table" and #ids or "no", countItems(db.recipes)))
   p(("items known: %d, names still loading: %d"):format(countItems(db.items), countItems(waitingNames)))
   if CurrencyInfo then
     local ok, size = pcall(CurrencyInfo.GetCurrencyListSize or function() end)
@@ -1173,7 +1325,7 @@ local function buildMenu(_, root)
   root:CreateTitle("RosterReport")
   root:CreateTitle("Datos")
   commandItem(root, "Inventario de los personajes", "window",
-    "Abre o cierra la ventana con las bolsas, el banco y el correo de cada personaje. Puedes ponerle una tecla en Opciones > Atajos de teclado.")
+    "Abre o cierra la ventana con las bolsas, el banco, el correo, las profesiones y las recetas de cada personaje. Puedes ponerle una tecla en Opciones > Atajos de teclado.")
   commandItem(root, "Ventana de exportar", "export",
     "Abre o cierra la ventana con todos los datos, lo mismo que el archivo guardado, para copiarlos con Ctrl+C.")
   commandItem(root, "Estado de los personajes", "",

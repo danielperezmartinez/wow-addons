@@ -37,6 +37,10 @@ local T = {
     field = hex("0b0806"),
     fieldBorder = hex("8a7a66"),
     slot = hex("120c08"),
+    good = hex("3fd23f"),
+    bad = hex("ff4a3d"),
+    barBorder = hex("9a9188"),
+    rowHover = hex("ffffff", 0.08),
   },
 
   -- { top, bottom }
@@ -45,6 +49,7 @@ local T = {
     tab = { hex("2c2118"), hex("1d1510") },
     tabHover = { hex("3a2a1c"), hex("241a12") },
     tabSelected = { hex("4a3622"), hex("17100b") },
+    skill = { hex("2a62d8"), hex("0d3aa0") },
     close = { hex("b0180f"), hex("6a0805") },
   },
 
@@ -122,6 +127,25 @@ function T.CloseButton(parent, onClick)
   button:SetScript("OnEnter", function() T.SetColor(cross, T.color.text) end)
   button:SetScript("OnLeave", function() T.SetColor(cross, T.color.gold) end)
   return button
+end
+
+-- Bar with centred text, like the skill bars of the game (the installer's GameBar).
+function T.Bar(parent)
+  local frame = CreateFrame("Frame", nil, parent)
+  T.Well(frame, T.color.field, T.color.barBorder)
+  local bar = CreateFrame("StatusBar", nil, frame)
+  bar:SetPoint("TOPLEFT", 2, -2)
+  bar:SetPoint("BOTTOMRIGHT", -2, 2)
+  bar:SetStatusBarTexture(T.white)
+  T.Gradient(bar:GetStatusBarTexture(), T.fill.skill)
+  bar:SetMinMaxValues(0, 1)
+  local text = T.Text(bar, T.size.small, T.color.text)
+  text:SetPoint("CENTER")
+  function frame:Set(message, value)
+    text:SetText(message)
+    bar:SetValue(value)
+  end
+  return frame
 end
 
 -- A vertical scroll area with a thin bronze bar, shown only when it is needed.
