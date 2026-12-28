@@ -1,11 +1,11 @@
 ---
 Nombre: Addons externos en el instalador
-Estado: En curso
-Resumen: El instalador (tools/addon-updater) instala y actualiza también addons de otros autores desde CurseForge, en una sección aparte ("Addons externos"). "Actualizar todo" no los toca; su botón pregunta antes de instalar y dice si esa versión está revisada en el repo. Externos - Forever MogIt (sk0lu), OpenMap (mapa del mundo único) y DungeonJournal (mazmorras), los tres auditados. La 0.4.0, publicada, añade los dos últimos; la 0.4.1 da por revisado Forever MogIt 1.3.14. La 0.5.0 (sin publicar) lee la lista de external-addons.json, publicado aparte, así que auditar un externo ya no pide compilar ni actualizar el instalador. Falta la prueba en el PC de juego.
-Decisiones: 2026-12-12. El usuario pide addons externos en el instalador - categoría aparte con separador, "Actualizar todo" solo para los nuestros y sin preguntar como hasta ahora, y el botón de cada externo pregunta antes de instalar para poder revisar la versión nueva. Antes, auditoría de Forever MogIt 1.3.3 - limpia. La lista de externos va fija en el código del instalador (añadir uno exige revisarlo y publicar instalador). La pregunta sale también al instalar por primera vez, no solo al actualizar. 2026-12-28 - el usuario quería un addon propio de mapa del mundo único con solo los extras que le interesan; antes prueba OpenMap, y de paso DungeonJournal. Si OpenMap no le convence, se vuelve a plantear el propio. 2026-12-28 - el usuario pide no tener que actualizar el instalador en cada auditoría y aprueba pasar la lista de externos del código a un fichero de datos (sustituye a "la lista va fija en el código").
+Estado: Hecha
+Resumen: El instalador (tools/addon-updater) instala y actualiza también addons de otros autores desde CurseForge, en una sección aparte ("Addons externos"). "Actualizar todo" no los toca; su botón pregunta antes de instalar y dice si esa versión está revisada en el repo. Externos - Forever MogIt (sk0lu), OpenMap (mapa del mundo único) y DungeonJournal (mazmorras), los tres auditados. La 0.4.0, publicada, añade los dos últimos; la 0.4.1 da por revisado Forever MogIt 1.3.14. La 0.5.0, publicada, lee la lista de external-addons.json, publicado aparte, así que auditar un externo ya no pide compilar ni actualizar el instalador. Cerrada por el usuario sin resultados anotados de la prueba en el PC de juego.
+Decisiones: 2026-12-12. El usuario pide addons externos en el instalador - categoría aparte con separador, "Actualizar todo" solo para los nuestros y sin preguntar como hasta ahora, y el botón de cada externo pregunta antes de instalar para poder revisar la versión nueva. Antes, auditoría de Forever MogIt 1.3.3 - limpia. La lista de externos va fija en el código del instalador (añadir uno exige revisarlo y publicar instalador). La pregunta sale también al instalar por primera vez, no solo al actualizar. 2026-12-28 - el usuario quería un addon propio de mapa del mundo único con solo los extras que le interesan; antes prueba OpenMap, y de paso DungeonJournal. Si OpenMap no le convence, se vuelve a plantear el propio. 2026-12-28 - el usuario pide no tener que actualizar el instalador en cada auditoría y aprueba pasar la lista de externos del código a un fichero de datos (sustituye a "la lista va fija en el código"). Publicada la 0.5.0, el usuario da la tarea por cerrada.
 Bloqueada: []
 Fecha de creación: 2026-12-12T11:10:00+01:00
-Última modificación: 2026-12-28T14:39:46+01:00
+Última modificación: 2026-12-28T17:21:31+01:00
 ---
 
 # Addons externos en el instalador
@@ -273,9 +273,11 @@ hacer (otra web que no sea CurseForge, varias carpetas en el `.zip`…).
 - 2026-12-28, instalador 0.5.0 (lista descargable), en local: clippy limpio,
   `cargo test` en verde (34 de la lógica), la prueba en vivo descarga e instala los
   tres externos leyendo `external-addons.json`, y el script rechaza 19 listas mal
-  hechas. Falta publicarlo; la descarga desde la release `externos` no se puede
-  probar hasta entonces.
-- Pendiente: prueba en el PC de juego. Con esta versión se prueba también la
+  hechas.
+- 2026-12-28, push de `6cb4bf2` a `main`: CI entero en verde; las releases
+  `externos`, `instalador` (0.5.0) y `latest` apuntan a ese commit. La lista
+  publicada es idéntica a la del repo y el `.exe` coincide con su SHA-256.
+- Sin resultado anotado: la prueba en el PC de juego. Con esta versión se prueba también la
   actualización automática pendiente de
   [[Instalador en Rust con aspecto de Forever]] (0.2.0 → 0.3.0).
 
@@ -323,4 +325,7 @@ Con la 0.5.0, la lista descargable:
 
 ## Resultado
 
-<Se rellena al completar.>
+El instalador ofrece los addons externos en su sección, preguntando antes de
+instalar, y desde la 0.5.0 lee la lista de la release `externos`: auditar uno solo
+cambia `external-addons.json`. El usuario cerró la tarea el 2026-12-28 sin contar el
+resultado de las pruebas en el PC de juego; si algo falla allí, se reabre esta nota.
