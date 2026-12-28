@@ -1,11 +1,11 @@
 ---
 Nombre: Instalador en Rust con aspecto de Forever
-Estado: En curso
-Resumen: Instalador (tools/addon-updater) rehecho en Rust con interfaz Slint, aspecto que recuerda a WoW Forever con todo el aspecto en ui/theme.slint y ui/assets/, ventana sin marco del sistema, instalación NSIS de verdad (menú Inicio, icono, desinstalador, sin administrador) y actualización automática desde la release "instalador". Sustituye a la versión C# WinForms, retirada del repo. Compila y pasa las pruebas en Linux y el .exe y su instalación se generan desde Linux; CI en verde, publicado y probado en el PC de juego; falta probar la actualización automática con la próxima versión.
+Estado: Hecha
+Resumen: Instalador (tools/addon-updater) rehecho en Rust con interfaz Slint, aspecto que recuerda a WoW Forever con todo el aspecto en ui/theme.slint y ui/assets/, ventana sin marco del sistema, instalación NSIS de verdad (menú Inicio, icono, desinstalador, sin administrador) y actualización automática desde la release "instalador". Sustituye a la versión C# WinForms, retirada del repo. Compila y pasa las pruebas en Linux y el .exe y su instalación se generan desde Linux; CI en verde, publicado y probado en el PC de juego; la actualización automática, probada también (a la 0.5.0).
 Decisiones: 2026-12-09. El usuario aprueba Rust + Slint e instalador NSIS. Pide aspecto que recuerde a WoW Forever y que se pueda cambiar fácilmente si Blizzard cambia el suyo; aprueba la maqueta. Pide quitar la barra del sistema y llevar minimizar/maximizar/cerrar a la propia app. Pide la actualización automática ya. Licencia de Slint - la gratuita con atribución ("Acerca de"). Compilación para Windows desde Linux (mingw), en local dentro de Docker para no instalar nada en el sistema.
 Bloqueada: []
 Fecha de creación: 2026-12-09T12:27:00+01:00
-Última modificación: 2026-12-12T11:10:00+01:00
+Última modificación: 2026-12-28T17:30:09+01:00
 ---
 
 # Instalador en Rust con aspecto de Forever
@@ -181,14 +181,16 @@ actualización de la propia app.
 - 2026-12-09, prueba del usuario en el PC de juego con 0.2.0: "funciona
   perfecto" (instalación, menú Inicio, ventana, instalar addons, bloqueo con el
   juego abierto y exportar errores).
-- Pendiente: la actualización automática, que solo se puede probar cuando se
-  publique una versión posterior (0.2.1 o la que toque).
+- La actualización automática quedó pendiente: solo se podía probar cuando se
+  publicara una versión posterior (0.2.1 o la que toque).
 - 2026-12-12: la 0.3.0 ([[Addons externos en el instalador]]) es esa versión
   posterior; su prueba en el PC de juego empieza por la actualización
   automática.
+- 2026-12-28, prueba del usuario en el PC de juego: el instalador se actualizó
+  correctamente a la 0.5.0. CI del commit publicado (`6cb4bf2`), en verde.
 
 ## Resultado
 
-AddonUpdater 0.2.0 publicado en la release `instalador` y probado en el PC de
-juego. Queda abierta solo por la prueba de la actualización automática, que se
-hará con la próxima versión.
+AddonUpdater publicado en la release `instalador` y probado en el PC de juego:
+instalación, uso y actualización automática. Los cambios posteriores van en sus
+propias tareas ([[Addons externos en el instalador]]).
