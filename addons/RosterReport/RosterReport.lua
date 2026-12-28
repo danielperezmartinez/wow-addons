@@ -4,7 +4,8 @@
 -- outside the game. The /roster export window shows all of it as JSON, ready to copy, so
 -- the file does not have to be fetched; scripts/rosterreport-json.lua in the repo makes
 -- the same JSON from the saved file. Window.lua shows bags, bank, mail and recipes in the game,
--- one tab per character (its settings are saved apart, in RosterReportUI).
+-- one tab per character (its settings are saved apart, in RosterReportUI), and Plan.lua keeps
+-- the plan of what to do with them (RosterReportPlan).
 --
 -- Read only: it never moves items, takes mail or acts for the player. It only reads
 -- what the game shows the player, out of combat (scans asked for in combat wait for
@@ -70,7 +71,9 @@ local FLUSH_DELAY = 0.5     -- seconds to group bursts of events into one scan
 
 local db, char, charKey
 local bankOpen, mailOpen = false, false
+local inboxReady = false    -- the inbox arrived since the mailbox was opened
 local dirty, flushPending = {}, false
+local request               -- request(kind): asks for a scan; defined below
 
 -- For Window.lua: the saved data (nil until loaded) and the current character's key.
 function ns.GetData() return db, charKey end
@@ -244,7 +247,8 @@ local function scanMail()
   if not (mailOpen and GetInboxNumItems and GetInboxHeaderInfo and GetInboxItem) then return end
   local totals = {}
   local most = ATTACHMENTS_MAX_RECEIVE or 16
-  local n = plainNumber(GetInboxNumItems()) or 0
+  local shown, total = GetInboxNumItems()
+  local n = plainNumber(shown) or 0
   for i = 1, n do
     local attached = plainNumber((select(8, GetInboxHeaderInfo(i))))
     if attached and attached > 0 then
@@ -260,6 +264,8 @@ local function scanMail()
   end
   char.mail = totals
   char.seen.mail = time()
+  -- The game lists only part of a very full inbox.
+  ns.PlanInboxRead(charKey, totals, inboxReady and (plainNumber(total) or n) <= n)
 end
 
 -- Mail sent to another of the account's characters. The recipient is matched against the
@@ -314,6 +320,8 @@ local function mailSent()
     kinds = kinds + 1
   end
   c.seen.mailSent = time()
+  ns.PlanMailSent(charKey, sent.to, sent.items)
+  request("bags")     -- so that seen.bags is never earlier than a mail already out of the bags
   p(("noted %d item(s) in %s's mail."):format(kinds, sent.to))
   ns.RefreshWindow()
 end
@@ -797,7 +805,7 @@ local function redrawSoon()
   end
 end
 
-local function request(kind)
+function request(kind)
   dirty[kind] = true
   redrawSoon()
 end
@@ -826,9 +834,10 @@ local function initDB()
     end
   end
   db.items[0] = nil
+  ns.InitPlan()
 end
 
--- Drops items no character holds (nor needs for a recipe) and recipes none knows any more, to keep the file small.
+-- Drops items no character holds (nor needs for a recipe or the plan) and recipes none knows any more, to keep the file small.
 local function pruneItems()
   local used, known = {}, {}
   for _, c in pairs(db.chars) do
@@ -850,6 +859,7 @@ local function pruneItems()
       recipeRead[id] = nil
     end
   end
+  ns.AddPlanItems(used)
   for id in pairs(db.items) do
     if not used[id] then db.items[id] = nil end
   end
@@ -961,10 +971,14 @@ frame:SetScript("OnEvent", function(_, event, arg1)
   elseif event == "PLAYER_INTERACTION_MANAGER_FRAME_HIDE" then
     if BANKER and arg1 == BANKER then bankOpen = false end
   elseif event == "MAIL_SHOW" then
-    mailOpen = true
+    mailOpen, inboxReady = true, false
+    ns.PlanMailOpened()
     request("mail")
   elseif event == "MAIL_INBOX_UPDATE" then
-    if mailOpen then request("mail") end
+    if mailOpen then
+      inboxReady = true
+      request("mail")
+    end
   elseif event == "MAIL_CLOSED" then
     mailOpen = false
     pendingMail = nil
@@ -1273,6 +1287,8 @@ SlashCmdList.ROSTERREPORT = function(msg)
     ns.ToggleWindow()
   elseif cmd == "export" then
     toggleExport()
+  elseif cmd == "plan" then
+    ns.ShowPlanPaste()
   elseif cmd == "debug" then
     printDebug()
   elseif cmd == "forget" and rest ~= "" then
@@ -1280,6 +1296,7 @@ SlashCmdList.ROSTERREPORT = function(msg)
       p("can't forget the character you are playing.")
     elseif db.chars[rest] then
       db.chars[rest] = nil
+      ns.ForgetInPlan(rest)
       pruneItems()
       ns.RefreshWindow()
       p("forgot " .. rest .. ".")
@@ -1287,7 +1304,7 @@ SlashCmdList.ROSTERREPORT = function(msg)
       p("no character named " .. rest .. " (use the full name, as /roster shows it).")
     end
   else
-    p("/roster: status | window: inventories | export: copy window | forget <Name Surname> | debug")
+    p("/roster: status | window: inventories | export: copy window | plan: paste a plan | forget <Name Surname> | debug")
   end
 end
 
@@ -1329,6 +1346,8 @@ local function buildMenu(_, root)
     "Abre o cierra la ventana con las bolsas, el banco, el correo, las profesiones y las recetas de cada personaje. Puedes ponerle una tecla en Opciones > Atajos de teclado.")
   commandItem(root, "Ventana de exportar", "export",
     "Abre o cierra la ventana con todos los datos, lo mismo que el archivo guardado, para copiarlos con Ctrl+C.")
+  commandItem(root, "Pegar reparto", "plan",
+    "Abre la ventana para pegar un reparto de materiales y verlo en la ventana de personajes.")
   commandItem(root, "Estado de los personajes", "",
     "Escribe en el chat qué hay apuntado de cada personaje y cuándo se vio.")
   local forget = commandItem(root, "Olvidar personaje", nil,

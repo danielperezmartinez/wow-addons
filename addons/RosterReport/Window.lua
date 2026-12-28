@@ -1,5 +1,5 @@
--- Window: what each character keeps in its bags, bank and mail, and its professions with
--- the recipes it knows (two views), one tab per character, to look at from any other. Opened with a key (Bindings.xml: the player picks it
+-- Window: what each character keeps in its bags, bank and mail, its professions with the
+-- recipes it knows, and what the pasted plan (Plan.lua) says to do with it (three views), one tab per character, to look at from any other. Opened with a key (Bindings.xml: the player picks it
 -- in the game's keybinding menu, none is set by default), /roster window or the addon menu.
 --
 -- It only shows what RosterReport.lua saved: totals per item, as last seen, with the date.
@@ -8,7 +8,7 @@
 -- Its own settings (tab order, position) live in RosterReportUI, apart from
 -- RosterReportDB, so the data format and the export are not affected:
 --   RosterReportUI = { order = { "First Surname", ... }, pos = { point, relPoint, x, y },
---                      view = "items" or "skills" }
+--                      view = "items", "skills" or "plan" }
 
 local _, ns = ...
 local T = ns.Theme
@@ -24,6 +24,8 @@ local INNER = WIDTH - 2 * PAD - TAB_W - BAR_ROOM - 8 - 2 * PAD - BAR_ROOM
 local COLUMNS = math.floor((INNER + SLOT_GAP) / (SLOT + SLOT_GAP))
 
 local ROW_W = (INNER - ROW_GAP) / 2
+local PLAN_NAME_W = 220             -- item names in the plan view
+local CHECK = "Interface\\Buttons\\UI-CheckBox-Check"
 
 local PLACES = {
   { key = "bags", title = "Bolsas", short = "bolsas" },
@@ -34,6 +36,7 @@ local PLACES = {
 local VIEWS = {
   { key = "items", title = "Inventario" },
   { key = "skills", title = "Profesiones" },
+  { key = "plan", title = "Reparto" },
 }
 
 BINDING_HEADER_ROSTERREPORT = "RosterReport"
@@ -49,7 +52,9 @@ local folded = {}                   -- profession name -> true while its recipes
 local selected, needle = nil, ""
 local order = {}                    -- character keys as shown
 local dragged, hovered
-local emptyText                     -- shown when a character has no professions
+local emptyText                     -- shown when there is nothing to list
+local bankText                      -- when the bank was last seen, in the plan view
+local planHeaders, planRows = {}, {}   -- plan section headers and task rows, reused
 
 ------------------------------------------------------------------------------------------
 -- Data helpers
@@ -70,7 +75,10 @@ local function plainText(s)
   return (s:gsub("\195[\128-\191]", ACCENTS):lower())
 end
 
-local function currentView() return settings().view == "skills" and "skills" or "items" end
+local function currentView()
+  local view = settings().view
+  return (view == "skills" or view == "plan") and view or "items"
+end
 
 local function matchesText(name)
   return needle == "" or name ~= nil and plainText(name):find(needle, 1, true) ~= nil
@@ -179,11 +187,15 @@ local function lastSeen(c, place)
   return seen
 end
 
-local function seenText(when)
+local function dayText(when)
   local day = date("%Y%m%d", when)
-  if day == date("%Y%m%d") then return "Visto: hoy, " .. date("%H:%M", when) end
-  if day == date("%Y%m%d", time() - 86400) then return "Visto: ayer, " .. date("%H:%M", when) end
-  return "Visto: " .. date("%d/%m/%Y, %H:%M", when)
+  if day == date("%Y%m%d") then return "hoy, " .. date("%H:%M", when) end
+  if day == date("%Y%m%d", time() - 86400) then return "ayer, " .. date("%H:%M", when) end
+  return date("%d/%m/%Y, %H:%M", when)
+end
+
+local function seenText(when)
+  return "Visto: " .. dayText(when)
 end
 
 ------------------------------------------------------------------------------------------
@@ -507,6 +519,219 @@ local function drawSkills(db, c)
   hideFrom(skillHeaders, #list + 1)
   hideFrom(rows, used + 1)
   emptyText:SetShown(#list == 0)
+  emptyText:SetText("Este personaje no tiene profesiones.")
+  return y
+end
+
+------------------------------------------------------------------------------------------
+-- The plan view
+------------------------------------------------------------------------------------------
+
+local PLAN_ORDER = { "collect", "send", "sell", "quest", "note" }
+local PLAN_TITLES = { collect = "Recoger el correo", sell = "Vender", quest = "Entregar misiones", note = "Notas" }
+local QUEST_ICON = "Interface\\Icons\\INV_Misc_Note_01"
+
+local function taskName(db, task)
+  if task.kind == "note" then return task.text end
+  if task.kind == "quest" then return task.name or "Misión " .. task.quest end
+  local item = db.items[task.item]
+  return item and item.name or C_Item and C_Item.GetItemNameByID and C_Item.GetItemNameByID(task.item)
+    or "Objeto " .. task.item
+end
+
+-- How many tasks of a character match the search.
+local function countTaskMatches(db, key)
+  local plan, n = ns.GetPlan(), 0
+  for _, task in ipairs(plan and plan.chars[key] or {}) do
+    if matchesText(taskName(db, task)) then n = n + 1 end
+  end
+  return n
+end
+
+-- Where the character has an item: "Bolsas 4 · Banco 20", total.
+local function whereText(c, id)
+  local parts, have = {}, 0
+  for _, place in ipairs(PLACES) do
+    local n = c[place.key] and c[place.key][id]
+    if n then
+      parts[#parts + 1] = place.title .. " " .. n
+      have = have + n
+    end
+  end
+  return table.concat(parts, " · "), have
+end
+
+-- What the row says about a task, and its colour.
+local function taskState(c, task, done)
+  if done then
+    if task.mark then return "Marcado a mano", T.color.good end
+    if task.kind == "send" then return "Enviado " .. dayText(task.at), T.color.good end
+    return task.kind == "quest" and "Entregada" or "Recogido", T.color.good
+  end
+  if task.kind == "quest" then
+    local quest = c.quests and c.quests[task.quest]
+    if not quest then return "No está en el registro", T.color.textMuted end
+    return quest.complete and "Lista para entregar" or "En curso", T.color.textMuted
+  elseif task.kind == "collect" then
+    local n = c.mail and c.mail[task.item]
+    return n and "En el buzón: " .. n or "Abre el buzón para comprobarlo", T.color.textMuted
+  end
+  local where, have = whereText(c, task.item)
+  if task.kind == "sell" then
+    return have > 0 and where or "Ya no lo tiene", T.color.textMuted
+  end
+  local left = task.count - task.sent
+  if have == 0 then return "No lo tiene", T.color.bad end
+  if have < left then return ("Solo tiene %d (%s)"):format(have, where), T.color.bad end
+  return (task.sent > 0 and "Faltan " .. left .. " · " or "") .. where, T.color.textMuted
+end
+
+local function getPlanHeader(index)
+  local header = planHeaders[index]
+  if header then return header end
+  header = CreateFrame("Frame", nil, content.child)
+  header:SetSize(INNER, SECTION_H)
+  T.Gradient(T.Bordered(header, T.color.sectionBorder, 1), T.fill.section)
+  header.title = T.Text(header, T.size.text + 1, T.color.gold)
+  header.title:SetPoint("LEFT", 10, 0)
+  header.name = T.Text(header, T.size.text + 1, T.color.text)
+  header.name:SetPoint("LEFT", header.title, "RIGHT", 5, 0)
+  header.info = T.Text(header, T.size.small, T.color.textMuted)
+  header.info:SetPoint("RIGHT", -10, 0)
+  planHeaders[index] = header
+  return header
+end
+
+local function getPlanRow(index)
+  local row = planRows[index]
+  if row then return row end
+  row = CreateFrame("Button", nil, content.child)
+  row.hover = row:CreateTexture(nil, "BACKGROUND")
+  row.hover:SetAllPoints()
+  row.hover:SetColorTexture(unpack(T.color.rowHover))
+  row.hover:Hide()
+  row.icon = row:CreateTexture(nil, "ARTWORK")
+  row.icon:SetSize(ROW_ICON, ROW_ICON)
+  row.icon:SetPoint("LEFT", 2, 0)
+  row.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+  row.name = T.Text(row, T.size.text, T.color.text)
+  row.name:SetPoint("LEFT", ROW_ICON + 10, 0)
+  row.name:SetWidth(PLAN_NAME_W)
+  row.name:SetJustifyH("LEFT")
+  row.box = CreateFrame("Frame", nil, row)
+  row.box:SetSize(16, 16)
+  row.box:SetPoint("RIGHT", -8, 0)
+  T.Well(row.box, T.color.field, T.color.fieldBorder)
+  row.check = row.box:CreateTexture(nil, "OVERLAY")
+  row.check:SetTexture(CHECK)
+  row.check:SetSize(20, 20)
+  row.check:SetPoint("CENTER")
+  row.count = T.Text(row, T.size.numbers, T.color.text, "numbers")
+  row.count:SetPoint("RIGHT", row.box, "LEFT", -10, 0)
+  row.state = T.Text(row, T.size.small, T.color.textMuted)
+  row.state:SetPoint("LEFT", row.name, "RIGHT", 10, 0)
+  row.state:SetPoint("RIGHT", row.count, "LEFT", -8, 0)
+  row.state:SetJustifyH("LEFT")
+  row.note = T.Text(row, T.size.text, T.color.text)
+  row.note:SetPoint("LEFT", 10, 0)
+  row.note:SetWidth(INNER - 20)
+  row.note:SetJustifyH("LEFT")
+  row.note:SetWordWrap(true)
+  row:SetScript("OnClick", function(self)
+    if self.task.kind == "note" then return end
+    local db = ns.GetData()
+    ns.ToggleTask(db.chars[selected], self.task)
+    ns.RefreshWindow()
+  end)
+  row:SetScript("OnEnter", function(self)
+    if self.task.kind == "note" then return end
+    self.hover:Show()
+    if self.itemID then slotEnter(self) end
+  end)
+  row:SetScript("OnLeave", function(self)
+    self.hover:Hide()
+    if self.itemID then slotLeave() end
+  end)
+  planRows[index] = row
+  return row
+end
+
+local function drawTask(db, c, row, task)
+  local isNote = task.kind == "note"
+  row.task, row.itemID = task, task.item
+  row.icon:SetShown(not isNote)
+  row.name:SetShown(not isNote)
+  row.state:SetShown(not isNote)
+  row.count:SetShown(not isNote)
+  row.box:SetShown(not isNote)
+  row.note:SetShown(isNote)
+  if isNote then
+    row.note:SetText(task.text)
+    row:SetSize(INNER, math.max(ROW_H, math.ceil(row.note:GetStringHeight()) + 10))
+    return
+  end
+  row:SetSize(INNER, ROW_H)
+  local done = ns.IsTaskDone(c, task)
+  local state, color = taskState(c, task, done)
+  row.icon:SetTexture(task.item and itemIcon(task.item) or QUEST_ICON)
+  row.name:SetText(taskName(db, task))
+  row.state:SetText(state)
+  T.SetColor(row.state, color)
+  row.count:SetText(task.kind == "send" and task.sent .. " / " .. task.count or task.count or "")
+  row.check:SetShown(done)
+  local alpha = done and 0.45 or 1
+  row.icon:SetAlpha(alpha)
+  row.name:SetAlpha(alpha)
+  row.count:SetAlpha(alpha)
+end
+
+local function drawPlan(db, c)
+  local plan = ns.GetPlan()
+  local tasks = plan and plan.chars[selected] or {}
+  local y, headers, used = 0, 0, 0
+  -- Sections in PLAN_ORDER, one per recipient in the plan's order.
+  local sectionsOf = {}
+  for _, kind in ipairs(PLAN_ORDER) do
+    local byKey = {}
+    for _, task in ipairs(tasks) do
+      if task.kind == kind and matchesText(taskName(db, task)) then
+        local section = byKey[task.to or ""]
+        if not section then
+          section = { kind = kind, to = task.to }
+          byKey[task.to or ""] = section
+          sectionsOf[#sectionsOf + 1] = section
+        end
+        section[#section + 1] = task
+      end
+    end
+  end
+  for _, section in ipairs(sectionsOf) do
+    headers = headers + 1
+    local header = getPlanHeader(headers)
+    header:SetPoint("TOPLEFT", 0, -y)
+    header.title:SetText(section.to and "Enviar a" or PLAN_TITLES[section.kind])
+    header.name:SetText(section.to or "")
+    T.SetColor(header.name, section.to and db.chars[section.to] and classColor(db.chars[section.to]) or T.color.text)
+    local done, total = ns.CountTasks(c, section)
+    header.info:SetText(total > 0 and (section.kind == "sell" and "Márcalo al venderlo · " or "")
+      .. done .. " de " .. total or "")
+    header:Show()
+    y = y + SECTION_H + 4
+    for _, task in ipairs(section) do
+      used = used + 1
+      local row = getPlanRow(used)
+      row:SetPoint("TOPLEFT", 0, -y)
+      drawTask(db, c, row, task)
+      row:Show()
+      y = y + row:GetHeight()
+    end
+    y = y + 8
+  end
+  hideFrom(planHeaders, headers + 1)
+  hideFrom(planRows, used + 1)
+  emptyText:SetShown(used == 0)
+  emptyText:SetText(not plan and "No hay ningún reparto. Pulsa «Pegar reparto», arriba a la izquierda."
+    or #tasks > 0 and "Nada del reparto coincide." or "Nada que hacer con este personaje.")
   return y
 end
 
@@ -516,13 +741,28 @@ local function drawContent(db, currentKey)
   nameText:SetText(selected)
   classText:SetText(("%s, nivel %s"):format(c.className or c.class or "?", tostring(c.level or "?")))
   moneyText:SetText(c.money and GetMoneyString(c.money, true) or "")
-  if currentView() == "skills" then
+  local view = currentView()
+  moneyText:SetShown(view ~= "plan")
+  bankText:SetShown(view == "plan")
+  if view ~= "items" then
     hideFrom(slots, 1)
     for _, section in pairs(sections) do section:Hide() end
-    content:SetContentHeight(drawSkills(db, c))
-  else
+  end
+  if view ~= "skills" then
     hideFrom(rows, 1)
     hideFrom(skillHeaders, 1)
+  end
+  if view ~= "plan" then
+    hideFrom(planHeaders, 1)
+    hideFrom(planRows, 1)
+  end
+  if view == "skills" then
+    content:SetContentHeight(drawSkills(db, c))
+  elseif view == "plan" then
+    local when = lastSeen(c, "bank")
+    bankText:SetText(when and "Banco visto: " .. dayText(when) or "Banco sin leer")
+    content:SetContentHeight(drawPlan(db, c))
+  else
     emptyText:Hide()
     content:SetContentHeight(drawItems(db, c, currentKey))
   end
@@ -602,6 +842,10 @@ local function getTab(key)
   T.Bordered(tab, T.color.divider, 1)
   tab.hits = T.Text(tab, T.size.numbers, T.color.gold, "numbers")
   tab.hits:SetPoint("TOPRIGHT", -10, -8)
+  tab.check = tab:CreateTexture(nil, "OVERLAY")
+  tab.check:SetTexture(CHECK)
+  tab.check:SetSize(20, 20)
+  tab.check:SetPoint("TOPRIGHT", -5, -4)
   tab.name = T.Text(tab, T.size.tab, T.color.text)
   tab.name:SetPoint("TOPLEFT", 10, -7)
   tab.name:SetWidth(TAB_W - 48)       -- leaves room for the number of matches
@@ -623,15 +867,26 @@ local function getTab(key)
 end
 
 local function drawTabs(db)
-  local owners, skills = 0, currentView() == "skills"
+  local view, owners = currentView(), 0
+  local skills, plan = view == "skills", view == "plan" and ns.GetPlan()
+  local allDone, allTasks = 0, 0
   for _, key in ipairs(order) do
     local c, tab = db.chars[key], getTab(key)
-    local hits = needle ~= "" and (skills and countRecipes or countMatches)(db, c) or 0
+    local hits = 0
+    if needle ~= "" then
+      hits = view == "plan" and countTaskMatches(db, key) or view ~= "plan" and (skills and countRecipes or countMatches)(db, c) or 0
+    end
+    local done, total = 0, 0
+    if plan then done, total = ns.CountTasks(c, plan.chars[key]) end
+    allDone, allTasks = allDone + done, allTasks + total
     if hits > 0 then owners = owners + 1 end
     T.SetColor(tab.name, classColor(c))
     tab.name:SetText(shortName(key))
     tab.info:SetText(("%s %s"):format(c.className or c.class or "?", tostring(c.level or "?")))
-    tab.hits:SetText(hits > 0 and tostring(hits) or "")
+    -- Searching, how many match; if not, the tasks left in the plan.
+    local number = needle ~= "" and hits or total - done
+    tab.hits:SetText(number > 0 and tostring(number) or "")
+    tab.check:SetShown(needle == "" and total > 0 and done == total)
     tab:SetAlpha((needle == "" or hits > 0 or key == selected) and 1 or 0.55)
     paintTab(tab)
     tab:Show()
@@ -640,8 +895,13 @@ local function drawTabs(db)
     if not db.chars[key] then tab:Hide() end
   end
   placeTabs()
-  if needle == "" then
-    summary:SetText("Arrastra las pestañas para cambiar su orden")
+  if needle == "" and plan then
+    summary:SetText(("Hecho %d de %d · pegado %s"):format(allDone, allTasks,
+      time() - plan.pasted < 86400 and dayText(plan.pasted) or "el " .. date("%d/%m", plan.pasted)))
+  elseif view == "plan" and needle ~= "" then
+    summary:SetText(owners == 0 and "No sale en el reparto" or ("En el reparto de %d de %d personajes"):format(owners, #order))
+  elseif needle == "" then
+    summary:SetText("Arrastra las pestañas para ordenarlas")
   elseif owners == 0 then
     summary:SetText(skills and "No lo sabe hacer ningún personaje" or "No lo tiene ningún personaje")
   else
@@ -664,7 +924,7 @@ function ns.RefreshWindow()
   drawContent(db, currentKey)
   -- The item under the pointer may have changed place.
   if hovered then
-    if hovered:IsShown() and hovered:IsMouseOver() then slotEnter(hovered) else slotLeave() end
+    if (hovered.itemID or hovered.recipeID) and hovered:IsShown() and hovered:IsMouseOver() then slotEnter(hovered) else slotLeave() end
   end
 end
 
@@ -714,18 +974,15 @@ local function createViewButton(index, view)
   viewButtons[view.key] = button
 end
 
--- Opens the export window (RosterReport.lua) with all the data selected, ready for Ctrl+C.
-local function createExportButton(bar)
-  local button = CreateFrame("Button", nil, bar)
-  button:SetSize(110, 22)
-  button:SetPoint("LEFT", 7, 0)
-  T.Gradient(T.Bordered(button, T.color.sectionBorder, 1), T.fill.section)
-  local label = T.Text(button, T.size.text, T.color.gold)
-  label:SetPoint("CENTER")
-  label:SetText("Copiar reporte")
-  button:SetScript("OnClick", function() ns.ShowExport() end)
-  button:SetScript("OnEnter", function() T.SetColor(label, T.color.text) end)
-  button:SetScript("OnLeave", function() T.SetColor(label, T.color.gold) end)
+-- Copy: opens the export window (RosterReport.lua) with all the data selected, ready for
+-- Ctrl+C. Paste: opens the window to paste a plan (PlanPaste.lua).
+local function createBarButtons(bar)
+  local copy = T.Button(bar, "Copiar reporte", function() ns.ShowExport() end)
+  copy:SetSize(110, 22)
+  copy:SetPoint("LEFT", 7, 0)
+  local paste = T.Button(bar, "Pegar reparto", function() ns.ShowPlanPaste() end)
+  paste:SetSize(110, 22)
+  paste:SetPoint("LEFT", copy, "RIGHT", 6, 0)
 end
 
 local function createSection(place)
@@ -776,7 +1033,7 @@ local function create()
     settings().pos = { point = point, relPoint = relPoint, x = x, y = y }
   end)
   T.CloseButton(bar, function() window:Hide() end):SetPoint("RIGHT", -7, 0)
-  createExportButton(bar)
+  createBarButtons(bar)
 
   createSearch(window)
   for i, view in ipairs(VIEWS) do createViewButton(i, view) end
@@ -799,6 +1056,8 @@ local function create()
   classText:SetPoint("BOTTOMLEFT", nameText, "BOTTOMRIGHT", 10, 1)
   moneyText = T.Text(well, T.size.numbers + 1, T.color.text, "numbers")
   moneyText:SetPoint("TOPRIGHT", -PAD, -PAD)
+  bankText = T.Text(well, T.size.small, T.color.textMuted)
+  bankText:SetPoint("TOPRIGHT", -PAD, -PAD - 3)
 
   content = T.ScrollArea(well, 2 * (SLOT + SLOT_GAP))
   content:SetPoint("TOPLEFT", PAD, -42)
@@ -807,7 +1066,6 @@ local function create()
   for _, place in ipairs(PLACES) do createSection(place) end
   emptyText = T.Text(content.child, T.size.text, T.color.textMuted)
   emptyText:SetPoint("TOPLEFT", 10, -8)
-  emptyText:SetText("Este personaje no tiene profesiones.")
   emptyText:Hide()
 
   window:SetScript("OnShow", ns.RefreshWindow)
@@ -823,6 +1081,17 @@ function ns.ToggleWindow()
   if not ns.GetData() then return end
   if not window then create() end
   window:SetShown(not window:IsShown())
+end
+
+-- Opens the window on the plan (PlanPaste.lua, once a plan is pasted).
+function ns.ShowPlanView()
+  settings().view = "plan"
+  if window and window:IsShown() then
+    content:ScrollToTop()
+    ns.RefreshWindow()
+  else
+    ns.ToggleWindow()
+  end
 end
 
 -- Called by the key binding (Bindings.xml).

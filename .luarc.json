@@ -12,6 +12,8 @@
   "diagnostics.globals": [
     "RosterReportDB",
     "RosterReportUI",
+    "RosterReportPlan",
+    "RosterReportPlanFrame",
     "RosterReportExportFrame",
     "RosterReportWindow",
     "RosterReport_ToggleWindow",

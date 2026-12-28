@@ -129,6 +129,19 @@ function T.CloseButton(parent, onClick)
   return button
 end
 
+-- A small button with gold text that turns white under the pointer.
+function T.Button(parent, text, onClick)
+  local button = CreateFrame("Button", nil, parent)
+  T.Gradient(T.Bordered(button, T.color.sectionBorder, 1), T.fill.section)
+  local label = T.Text(button, T.size.text, T.color.gold)
+  label:SetPoint("CENTER")
+  label:SetText(text)
+  button:SetScript("OnClick", onClick)
+  button:SetScript("OnEnter", function() T.SetColor(label, T.color.text) end)
+  button:SetScript("OnLeave", function() T.SetColor(label, T.color.gold) end)
+  return button
+end
+
 -- Bar with centred text, like the skill bars of the game (the installer's GameBar).
 function T.Bar(parent)
   local frame = CreateFrame("Frame", nil, parent)
