@@ -1119,6 +1119,7 @@ local function showExport()
   exportFrame.edit:SetFocus()
   exportFrame.edit:HighlightText()
 end
+ns.ShowExport = showExport      -- for the button in Window.lua
 
 local function toggleExport()
   if exportFrame and exportFrame:IsShown() then exportFrame:Hide() else showExport() end

@@ -714,6 +714,20 @@ local function createViewButton(index, view)
   viewButtons[view.key] = button
 end
 
+-- Opens the export window (RosterReport.lua) with all the data selected, ready for Ctrl+C.
+local function createExportButton(bar)
+  local button = CreateFrame("Button", nil, bar)
+  button:SetSize(110, 22)
+  button:SetPoint("LEFT", 7, 0)
+  T.Gradient(T.Bordered(button, T.color.sectionBorder, 1), T.fill.section)
+  local label = T.Text(button, T.size.text, T.color.gold)
+  label:SetPoint("CENTER")
+  label:SetText("Copiar reporte")
+  button:SetScript("OnClick", function() ns.ShowExport() end)
+  button:SetScript("OnEnter", function() T.SetColor(label, T.color.text) end)
+  button:SetScript("OnLeave", function() T.SetColor(label, T.color.gold) end)
+end
+
 local function createSection(place)
   local section = CreateFrame("Frame", nil, content.child)
   section:SetSize(INNER, SECTION_H)
@@ -762,6 +776,7 @@ local function create()
     settings().pos = { point = point, relPoint = relPoint, x = x, y = y }
   end)
   T.CloseButton(bar, function() window:Hide() end):SetPoint("RIGHT", -7, 0)
+  createExportButton(bar)
 
   createSearch(window)
   for i, view in ipairs(VIEWS) do createViewButton(i, view) end

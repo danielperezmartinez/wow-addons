@@ -1,11 +1,11 @@
 ---
 Nombre: Ventana de inventarios por personaje
-Estado: Hecha
-Resumen: Ventana de RosterReport (0.7.0) para ver desde cualquier personaje lo que tienen los demás en bolsas, banco y correo - una pestaña lateral por personaje (se reordenan arrastrando), buscador en todos, quién más tiene cada objeto y tecla asignable en el menú de atajos del juego. Escrita y probada en simulación local; publicada y probada en el juego.
-Decisiones: 2026-12-23 - el usuario pide ver los objetos de sus personajes desde otros. Se amplía RosterReport en vez de crear otro addon, porque ya guarda esos datos y los addons no dependen unos de otros. El usuario quiere una ventana con una pestaña por personaje, tecla asignable y el aspecto común; ve una preview con dos variantes y elige la B (pestañas a un lado), con buscador. Pide poder reordenar las pestañas.
+Estado: En curso
+Resumen: Ventana de RosterReport (0.7.0) para ver desde cualquier personaje lo que tienen los demás en bolsas, banco y correo - una pestaña lateral por personaje (se reordenan arrastrando), buscador en todos, quién más tiene cada objeto y tecla asignable en el menú de atajos del juego. Escrita y probada en simulación local; publicada y probada en el juego. 0.8.1 añade el botón «Copiar reporte», que abre la ventana de exportar; sin publicar y pendiente de probar en el juego.
+Decisiones: 2026-12-23 - el usuario pide ver los objetos de sus personajes desde otros. Se amplía RosterReport en vez de crear otro addon, porque ya guarda esos datos y los addons no dependen unos de otros. El usuario quiere una ventana con una pestaña por personaje, tecla asignable y el aspecto común; ve una preview con dos variantes y elige la B (pestañas a un lado), con buscador. Pide poder reordenar las pestañas. 2026-12-28 - pide un botón en la ventana que abra la de copiar el reporte.
 Bloqueada: []
 Fecha de creación: 2026-12-23T23:30:54+01:00
-Última modificación: 2026-12-23T23:35:57+01:00
+Última modificación: 2026-12-28T10:37:42+01:00
 ---
 
 # Ventana de inventarios por personaje
@@ -37,6 +37,9 @@ BagSync, AltBank; búsqueda del 2026-12-23 y la del 2026-12-09 en
   lo que coincide y cuenta en cada pestaña cuántos objetos distintos coinciden.
 - **Abrir y cerrar**: tecla asignable (sin tecla puesta de fábrica, para no pisar
   ninguna), `/roster window`, el menú de addons del minimapa y Esc para cerrar.
+- **Copiar reporte** (0.8.1): botón a la izquierda de la barra del título. Abre la
+  ventana de exportar, la misma de `/roster export`, con el texto ya seleccionado. Si
+  ya estaba abierta, actualiza el texto y lo vuelve a seleccionar.
 - **Ajustes** (orden de pestañas y posición) en un SavedVariables aparte,
   `RosterReportUI`. El formato de `RosterReportDB` sigue en v4 y la exportación a la
   wiki no cambia: `RosterReportUI` no son datos para usar fuera del juego y no
@@ -64,6 +67,9 @@ BagSync, AltBank; búsqueda del 2026-12-23 y la del 2026-12-09 en
 7. Arrastra una pestaña a otro sitio, mueve la ventana por el título y escribe
    `/reload`: el orden y la posición se conservan.
 8. Abre la ventana en combate.
+9. (0.8.1) Pulsa «Copiar reporte», arriba a la izquierda: se abre delante la ventana de
+   exportar con el texto seleccionado. Pulsa Ctrl+C y pégalo en un Bloc de notas. Esc
+   cierra la de exportar.
 
 ## Verificación
 
@@ -82,6 +88,10 @@ BagSync, AltBank; búsqueda del 2026-12-23 y la del 2026-12-09 en
 - El instalador tardó unos minutos en ofrecer la 0.7.0: justo después de publicar, la
   dirección de descarga de GitHub aún servía el `versions.json` anterior (0.6.1)
   aunque la release ya tenía el nuevo. Se resolvió solo.
+- 0.8.1 (2026-12-28, PC de desarrollo): `luac5.1 -p addons/*/*.lua` en verde y simulación
+  con API falsa y datos inventados: el botón abre la ventana de exportar con el JSON
+  seleccionado, también al pulsarlo otra vez. Lista de [[normas]] repasada: solo interfaz
+  propia y datos ya guardados. Pendiente: CI y prueba en el juego.
 
 ## Resultado
 
