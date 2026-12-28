@@ -3,6 +3,7 @@
 //! GitHub marks as the latest one.
 //!
 //! - `latest`: one .zip per addon plus versions.json.
+//! - `externos`: external-addons.json, the list of addons by other authors.
 //! - `instalador`: the app itself, described by app.json.
 
 use std::collections::BTreeMap;
@@ -24,6 +25,7 @@ pub const APP_BASE: &str = "https://github.com/danielperezmartinez/wow-addons/re
 /// Web page of the app release, for the user to open in the browser.
 pub const APP_RELEASE: &str = "https://github.com/danielperezmartinez/wow-addons/releases/tag/instalador";
 pub const APP_JSON_URL: &str = "https://github.com/danielperezmartinez/wow-addons/releases/download/instalador/app.json";
+pub const EXTERNALS_JSON_URL: &str = "https://github.com/danielperezmartinez/wow-addons/releases/download/externos/external-addons.json";
 
 const TIMEOUT: Duration = Duration::from_secs(60);
 /// Whole download of a .zip: some external addons weigh over 200 MB. A stalled
@@ -105,6 +107,12 @@ impl Client {
     pub fn download_setup(&self, app: &AppRelease, destination: &Path) -> Result<()> {
         self.download(&app.setup_url(), &app.setup, destination)?;
         verify_sha256(destination, &app.sha256, &app.setup)
+    }
+
+    /// The published external-addons.json, not checked yet (see `external::load_list`).
+    pub fn external_list(&self) -> Result<String> {
+        let bytes = self.get_bytes(EXTERNALS_JSON_URL, "external-addons.json")?;
+        Ok(String::from_utf8_lossy(&bytes).into_owned())
     }
 
     /// The newest stable file of an external addon on CurseForge.
@@ -199,7 +207,7 @@ pub fn verify_external(addon: &ExternalAddon, file: &ExternalRelease, path: &Pat
         )));
     }
     match addon.reviewed_file(file.file_id) {
-        Some(reviewed) => verify_sha256(path, reviewed.sha256, &file.file_name),
+        Some(reviewed) => verify_sha256(path, &reviewed.sha256, &file.file_name),
         None => Ok(()),
     }
 }
@@ -321,14 +329,14 @@ mod tests {
         let tmp = TempDir::new();
         let path = tmp.path().join("x.zip");
         let addon = ExternalAddon {
-            name: "Demo",
-            title: "Demo",
-            author: "someone",
+            name: "Demo".into(),
+            title: "Demo".into(),
+            author: "someone".into(),
             project_id: 1,
-            file_prefix: "Demo-v",
-            file_suffix: "",
+            file_prefix: "Demo-v".into(),
+            file_suffix: "".into(),
             note: None,
-            reviewed: &[external::Reviewed { version: "1.0", file_id: 7, sha256: HELLO_SHA }],
+            reviewed: vec![external::Reviewed { version: "1.0".into(), file_id: 7, sha256: HELLO_SHA.into() }],
         };
         let file = |id: u64, size: u64| ExternalRelease { file_id: id, file_name: "Demo-v1.0.zip".into(), version: "1.0".into(), size };
 
@@ -358,7 +366,7 @@ mod tests {
         assert_eq!(Error::Timeout.to_string(), "tiempo de espera agotado");
         assert_eq!(escape_data_string("My Addon/ñ.x~"), "My%20Addon%2F%C3%B1.x~");
         assert!(ADDONS_BASE.starts_with(REPOSITORY) && APP_JSON_URL.starts_with(APP_BASE));
-        assert!(APP_RELEASE.starts_with(REPOSITORY));
+        assert!(APP_RELEASE.starts_with(REPOSITORY) && EXTERNALS_JSON_URL.starts_with(REPOSITORY));
         let _ = Client::new("0.2.0");
     }
 }

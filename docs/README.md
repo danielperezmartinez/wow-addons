@@ -167,7 +167,8 @@ lo que se haga con MCP, CLI o panel.
 
 - Comprobaciones del proyecto, en `.github/workflows/ci.yml` y obligatorias en la
   protección de `main`:
-  - **Verificar**: `luac5.1 -p addons/*/*.lua` (en local, el mismo comando).
+  - **Verificar**: `luac5.1 -p addons/*/*.lua` y
+    `scripts/check-external-addons.sh` (en local, los mismos comandos).
   - **Fugas**: gitleaks sobre todo el historial, los mensajes y el nombre de rama;
     en local, los hooks de `.githooks/`.
   - El job **Publicar** solo corre si las dos pasan.
@@ -181,6 +182,10 @@ lo que se haga con MCP, CLI o panel.
   anterior o la base del PR; en `main`, también `tools/addon-updater` desde la
   última publicación del instalador) o si se lanza a mano: un push que solo toca
   addons no compila el instalador.
+- **Publicar externos** (también en `ci.yml`, tras `Verificar` y `Fugas`) sube
+  `external-addons.json` a la release `externos` cuando cambia. No compila nada:
+  auditar un addon externo no pide publicar el instalador
+  ([[Tareas/Addons externos en el instalador]]).
 - **Una tarea que toque un addon no pasa a `Hecha`** hasta que esas
   comprobaciones estén en verde y la lista de comprobación de [[normas]] esté
   repasada, y su sección "Verificación" lo deja escrito (qué se ejecutó y dónde).
@@ -249,9 +254,14 @@ toque `addons/`, y antes de proponer un addon nuevo se evalúa contra ellas.
   se puede lanzar a mano (Actions → ci → Run workflow).
 - **Cada cambio de un addon que llegue al juego sube su `## Version`** en el
   `.toc`: el instalador solo ofrece actualizar cuando cambia.
+- **Addons externos**: los addons de otros autores y sus versiones revisadas están
+  en `external-addons.json`. Al auditar uno se cambia solo ese fichero y la nota de
+  la tarea; no se toca `tools/addon-updater` ni se sube su versión. Tras el push,
+  el instalador lo lee al pulsar "Comprobar".
 - **Verificar la publicación**: tras el push, comprobar que la ejecución de `ci`
   del commit exacto terminó en verde (`gh run list --commit <sha>`) y, si tocaba
-  `addons/`, que `gh release view latest` apunta a ese commit y trae los `.zip`.
+  `addons/`, que `gh release view latest` apunta a ese commit y trae los `.zip`
+  (si tocaba `external-addons.json`, lo mismo con la release `externos`).
   Ante un fallo, avisar al usuario con un reporte y detenerse: no reintentar ni
   relanzar por iniciativa propia.
 - Los commits usan el correo privado de GitHub (`…@users.noreply.github.com`),
@@ -309,12 +319,15 @@ jugador.
 
 ```
 addons/<Addon>/      un addon por carpeta (.toc + .lua), se empaqueta tal cual
+external-addons.json addons de otros autores que ofrece el instalador y sus versiones
+                     revisadas (lo valida scripts/check-external-addons.sh)
 scripts/             enlaces (link.*), copia de SavedVariables (pull-sv.*) y
                      conversores de SavedVariables (rosterreport-json.lua)
 .githooks/           hooks de gitleaks (ver Seguridad)
 tools/addon-updater/ instalador para el PC de juego (Rust + Slint, instalación NSIS);
                      el aspecto solo en ui/theme.slint y ui/assets/, pruebas con cargo test
-.github/workflows/   ci.yml: Verificar, Fugas, Publicar, Instalador, Publicar instalador
+.github/workflows/   ci.yml: Verificar, Fugas, Publicar, Publicar externos, Instalador,
+                     Publicar instalador
 docs/                esta bóveda
 results/             SavedVariables copiados del juego (no se versiona)
 ```

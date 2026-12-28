@@ -1,5 +1,5 @@
 # CI del repo. Reglas en docs/README.md.
-# - Verificar: sintaxis Lua 5.1 de todos los addons.
+# - Verificar: sintaxis Lua 5.1 de todos los addons y formato de external-addons.json.
 # - Fugas: gitleaks sobre todo el historial, los mensajes y el nombre de rama.
 # - Instalador: pasa clippy y las pruebas de tools/addon-updater (Rust) y compila
 #   para Windows AddonUpdater.exe y su instalación NSIS. Solo corre si lo decide
@@ -12,6 +12,10 @@
 #   si Verificar y Fugas pasan y addons/ cambió desde la última publicación (o si
 #   se lanza a mano).
 #   Descarga sin herramientas: https://github.com/<owner>/<repo>/releases/latest
+# - Publicar externos: publica external-addons.json (la lista de addons de otros
+#   autores y sus versiones revisadas, que lee la app) en la release "externos" si
+#   cambió desde la última publicación (o si se lanza a mano), solo si Verificar y
+#   Fugas pasan. No compila nada: revisar un externo no pide publicar instalador.
 # - Publicar instalador: publica AddonUpdater-Setup.exe y app.json (versión y
 #   SHA-256, lo que lee la app para actualizarse sola) en la release "instalador"
 #   si tools/addon-updater cambió desde la última publicación (o si se lanza a
@@ -54,6 +58,8 @@ jobs:
           [ ${#files[@]} -gt 0 ] || { echo "No hay ficheros Lua"; exit 0; }
           luac5.1 -p "${files[@]}"
           echo "OK: ${#files[@]} ficheros"
+      - name: Lista de addons externos
+        run: src/scripts/check-external-addons.sh
 
   cambios-instalador:
     name: ¿Cambia el instalador?
@@ -237,6 +243,45 @@ jobs:
           gh release delete latest --cleanup-tag --yes 2>/dev/null || true
           gh release create latest dist/*.zip dist/versions.json --target "${GITHUB_SHA}" --latest \
             --title "Addons (${short})" --notes "${notes}"
+
+  publicar-externos:
+    name: Publicar externos
+    needs: [verificar, fugas]
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'push' && github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: publicar-externos
+      cancel-in-progress: false
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Descargar el commit
+        run: |
+          git clone -q "https://github.com/${GITHUB_REPOSITORY}.git" src
+          git -C src checkout -q "${GITHUB_SHA}"
+
+      - name: Publicar la release "externos" si cambia la lista
+        run: |
+          # Same rule as "Publicar": against the commit it was last published from.
+          base="$(git -C src rev-list -n 1 "refs/tags/externos" 2>/dev/null || true)"
+          if [ "${GITHUB_EVENT_NAME}" = "push" ] && [ -n "$base" ] && git -C src diff --quiet "$base" HEAD -- external-addons.json 2>/dev/null; then
+            echo "Sin cambios en external-addons.json: no se publica."
+            exit 0
+          fi
+          short="${GITHUB_SHA::7}"
+          notes="Commit ${short} ($(date -u +%Y-%m-%d\ %H:%M) UTC).
+
+          Lista de addons de otros autores que ofrece el instalador, con las
+          versiones revisadas en este repo. La lee la propia app: no hay que
+          descargarla a mano."
+          gh release delete externos --cleanup-tag --yes 2>/dev/null || true
+          gh release create externos src/external-addons.json --target "${GITHUB_SHA}" --latest=false \
+            --title "Addons externos (${short})" --notes "${notes}"
 
   publicar-instalador:
     name: Publicar instalador

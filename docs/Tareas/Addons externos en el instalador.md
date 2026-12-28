@@ -1,11 +1,11 @@
 ---
 Nombre: Addons externos en el instalador
 Estado: En curso
-Resumen: El instalador (tools/addon-updater) instala y actualiza también addons de otros autores desde CurseForge, en una sección aparte ("Addons externos"). "Actualizar todo" no los toca; su botón pregunta antes de instalar y dice si esa versión está revisada en el repo. Externos - Forever MogIt (sk0lu), OpenMap (mapa del mundo único) y DungeonJournal (mazmorras), los tres auditados. La 0.4.0, publicada, añade los dos últimos; la 0.4.1 da por revisado Forever MogIt 1.3.14. Falta la prueba en el PC de juego.
-Decisiones: 2026-12-12. El usuario pide addons externos en el instalador - categoría aparte con separador, "Actualizar todo" solo para los nuestros y sin preguntar como hasta ahora, y el botón de cada externo pregunta antes de instalar para poder revisar la versión nueva. Antes, auditoría de Forever MogIt 1.3.3 - limpia. La lista de externos va fija en el código del instalador (añadir uno exige revisarlo y publicar instalador). La pregunta sale también al instalar por primera vez, no solo al actualizar. 2026-12-28 - el usuario quería un addon propio de mapa del mundo único con solo los extras que le interesan; antes prueba OpenMap, y de paso DungeonJournal. Si OpenMap no le convence, se vuelve a plantear el propio.
+Resumen: El instalador (tools/addon-updater) instala y actualiza también addons de otros autores desde CurseForge, en una sección aparte ("Addons externos"). "Actualizar todo" no los toca; su botón pregunta antes de instalar y dice si esa versión está revisada en el repo. Externos - Forever MogIt (sk0lu), OpenMap (mapa del mundo único) y DungeonJournal (mazmorras), los tres auditados. La 0.4.0, publicada, añade los dos últimos; la 0.4.1 da por revisado Forever MogIt 1.3.14. La 0.5.0 (sin publicar) lee la lista de external-addons.json, publicado aparte, así que auditar un externo ya no pide compilar ni actualizar el instalador. Falta la prueba en el PC de juego.
+Decisiones: 2026-12-12. El usuario pide addons externos en el instalador - categoría aparte con separador, "Actualizar todo" solo para los nuestros y sin preguntar como hasta ahora, y el botón de cada externo pregunta antes de instalar para poder revisar la versión nueva. Antes, auditoría de Forever MogIt 1.3.3 - limpia. La lista de externos va fija en el código del instalador (añadir uno exige revisarlo y publicar instalador). La pregunta sale también al instalar por primera vez, no solo al actualizar. 2026-12-28 - el usuario quería un addon propio de mapa del mundo único con solo los extras que le interesan; antes prueba OpenMap, y de paso DungeonJournal. Si OpenMap no le convence, se vuelve a plantear el propio. 2026-12-28 - el usuario pide no tener que actualizar el instalador en cada auditoría y aprueba pasar la lista de externos del código a un fichero de datos (sustituye a "la lista va fija en el código").
 Bloqueada: []
 Fecha de creación: 2026-12-12T11:10:00+01:00
-Última modificación: 2026-12-28T14:10:00+01:00
+Última modificación: 2026-12-28T14:39:46+01:00
 ---
 
 # Addons externos en el instalador
@@ -23,10 +23,20 @@ pasan por [[normas]] como código nuestro, pero sí se auditan antes de añadirl
 
 ## Diseño
 
-- `src/core/external.rs`: la lista fija `EXTERNAL_ADDONS` (carpeta, título,
-  autor, proyecto de CurseForge, prefijo del nombre del fichero) y, por cada
-  uno, las **versiones revisadas** en el repo: ID del fichero de CurseForge y
-  SHA-256 del `.zip`.
+- `external-addons.json`, en la raíz del repo: la lista de externos (carpeta,
+  título, autor, proyecto de CurseForge, prefijo y sufijo del nombre del fichero,
+  aviso) y, por cada uno, las **versiones revisadas** en el repo, de la más nueva a
+  la más vieja: ID del fichero de CurseForge y SHA-256 del `.zip`.
+- El CI la valida (`scripts/check-external-addons.sh`, en `Verificar`) y la publica
+  en la release `externos` sin compilar nada. Está fuera de `tools/addon-updater`
+  para no lanzar la compilación del instalador.
+- El instalador (desde la 0.5.0) la descarga en cada "Comprobar" y la vuelve a
+  validar con las mismas reglas (`parse_list` en `src/core/external.rs`; si cambia
+  una, cambia la otra). Un solo dato malo rechaza el fichero entero. Guarda la
+  última buena junto a su configuración y la usa, avisando, si no puede leer la
+  publicada. Descarta los externos con el nombre de un addon del repo.
+- Los campos que el instalador no conoce se ignoran, para poder ampliar el fichero
+  sin romper los instaladores viejos. Hasta la 0.4.1 llevan la lista fija dentro.
 - Última versión: la lista de ficheros de la web de CurseForge
   (`www.curseforge.com/api/v1/mods/<proyecto>/files`, sin clave de API; la API
   oficial sí la pide). Se coge el fichero estable (`releaseType` 1) y aprobado
@@ -41,13 +51,13 @@ pasan por [[normas]] como código nuestro, pero sí se auditan antes de añadirl
   nunca con el juego abierto.
 - Un proyecto de CurseForge puede publicar para varios clientes (OpenMap: Retail
   y Forever; DungeonJournal: Classic Era y TBC). Solo cuentan los ficheros cuya
-  versión de juego es la 1.60 o posterior (`is_for_forever`). `file_prefix` y
-  `file_suffix` se eligen para que la versión salga igual que el `## Version` del
+  versión de juego es la 1.60 o posterior (`is_for_forever`). `filePrefix` y
+  `fileSuffix` se eligen para que la versión salga igual que el `## Version` del
   `.toc`, porque se comparan como texto (OpenMap lleva la «v»).
 - La descarga de un `.zip` tiene 30 minutos de límite (antes 60 segundos) y falla
   si pasa 1 minuto sin recibir datos: OpenMap pesa 226 MB. El tamaño sale en la
   pregunta y en la línea de estado.
-- `note`: aviso propio de un addon que sale en su pregunta (lo usa
+- `note` (opcional): aviso propio de un addon que sale en su pregunta (lo usa
   DungeonJournal).
 - Interfaz: la lista de antes pasa a "Addons del repo"; debajo, separada por su
   cabecera, "Addons externos · de otros autores · cada actualización pregunta
@@ -67,8 +77,13 @@ pasan por [[normas]] como código nuestro, pero sí se auditan antes de añadirl
 1. Descargar el `.zip` a una carpeta vacía y tratarlo como datos (no ejecutar
    nada). Auditarlo como abajo.
 2. Añadir la entrada (o la versión revisada, la primera de su lista) en
-   `src/core/external.rs` con su ID de fichero y SHA-256.
-3. Subir `version` en `Cargo.toml` del instalador y publicarlo.
+   `external-addons.json` con su ID de fichero y SHA-256, y pasar
+   `scripts/check-external-addons.sh`.
+3. Commit y push con el OK del usuario; comprobar que la release `externos` apunta
+   a ese commit. En el PC de juego basta con pulsar "Comprobar".
+
+Solo hay que tocar y publicar el instalador si el addon necesita algo que no sabe
+hacer (otra web que no sea CurseForge, varias carpetas en el `.zip`…).
 
 ## Auditoría de Forever MogIt 1.3.3 (2026-12-12)
 
@@ -226,6 +241,8 @@ pasan por [[normas]] como código nuestro, pero sí se auditan antes de añadirl
 - El instalador 0.3.0 publicado en la release `instalador` (CI en verde).
 - El instalador 0.4.0 publicado, y OpenMap y DungeonJournal instalados con él en
   el PC de juego.
+- El instalador 0.5.0 y la release `externos` publicados, y una auditoría posterior
+  que llegue al PC de juego sin actualizar el instalador.
 - En el PC de juego: la sección "Addons externos" sale aparte; "Actualizar
   todo" no toca Forever MogIt; su botón pregunta antes e instala la 1.3.3, que
   pasa a "Al día", y el enlace abre su página de CurseForge.
@@ -253,6 +270,11 @@ pasan por [[normas]] como código nuestro, pero sí se auditan antes de añadirl
   pregunta con el aviso caben en la ventana (imagen generada).
 - 2026-12-28, push de `cf7864b` a `main`: CI entero en verde; la release
   `instalador` apunta a ese commit (0.4.0) y el `.exe` coincide con su SHA-256.
+- 2026-12-28, instalador 0.5.0 (lista descargable), en local: clippy limpio,
+  `cargo test` en verde (34 de la lógica), la prueba en vivo descarga e instala los
+  tres externos leyendo `external-addons.json`, y el script rechaza 19 listas mal
+  hechas. Falta publicarlo; la descarga desde la release `externos` no se puede
+  probar hasta entonces.
 - Pendiente: prueba en el PC de juego. Con esta versión se prueba también la
   actualización automática pendiente de
   [[Instalador en Rust con aspecto de Forever]] (0.2.0 → 0.3.0).
@@ -290,6 +312,14 @@ Con la 0.4.0, OpenMap y DungeonJournal:
 4. Escribe `/dj`, entra en las opciones y marca «Desactivar la posición en
    directo» si no la quieres, antes de entrar en una mazmorra.
 5. Cuenta qué extras de OpenMap te sobran y cuáles usas, y si sale algún error.
+
+Con la 0.5.0, la lista descargable:
+
+1. Actualiza el instalador a la 0.5.0 y pulsa "Comprobar": deben salir los mismos
+   tres externos, sin ningún aviso de que no se pudo leer la lista.
+2. Tras la siguiente auditoría, pulsa solo "Comprobar" y luego el botón del addon:
+   la pregunta debe decir que esa versión está revisada, sin actualizar el
+   instalador.
 
 ## Resultado
 

@@ -13,8 +13,17 @@ pub struct Settings {
     pub game_path: Option<PathBuf>,
 }
 
+fn config_file(name: &str) -> Option<PathBuf> {
+    dirs::config_dir().map(|d| d.join("wow-addons").join(name))
+}
+
 fn file_path() -> Option<PathBuf> {
-    dirs::config_dir().map(|d| d.join("wow-addons").join("AddonUpdater.json"))
+    config_file("AddonUpdater.json")
+}
+
+/// Last good copy of the published list of external addons, next to the settings.
+pub fn external_list_cache() -> Option<PathBuf> {
+    config_file("external-addons.json")
 }
 
 impl Settings {
