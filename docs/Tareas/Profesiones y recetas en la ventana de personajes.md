@@ -1,11 +1,11 @@
 ---
 Nombre: Profesiones y recetas en la ventana de personajes
-Estado: En curso
-Resumen: RosterReport 0.8.0 (formato v5) apunta las recetas que sabe cada personaje, con sus materiales, y la ventana de personajes gana una vista Profesiones - nivel de cada profesión, sus recetas y, al pasar el ratón, cuántos materiales hay entre todos los personajes. Escrita y probada en simulación local; sin publicar; pendiente de probar en el juego.
+Estado: Hecha
+Resumen: RosterReport 0.8.0 (formato v5) apunta las recetas que sabe cada personaje, con sus materiales, y la ventana de personajes gana una vista Profesiones - nivel de cada profesión, sus recetas y, al pasar el ratón, cuántos materiales hay entre todos los personajes. Publicada y probada en el juego.
 Decisiones: 2026-12-24 - el usuario pide ver las profesiones y las recetas en la ventana. Son las que cada personaje ya sabe hacer. Las que faltan por aprender y dónde conseguirlas quedan fuera (necesitan una base de datos y ya lo hace Profession Tooltip). El usuario aprueba el diseño y que se programe sin preview.
 Bloqueada: []
 Fecha de creación: 2026-12-24T11:24:42+01:00
-Última modificación: 2026-12-24T11:24:42+01:00
+Última modificación: 2026-12-28T11:57:01+01:00
 ---
 
 # Profesiones y recetas en la ventana de personajes
@@ -80,6 +80,13 @@ wow-forever-buddy. Sirven de **referencia técnica**, no de dependencia: los dos
   al del conversor.
 - Lista de comprobación de [[normas]] repasada: solo lectura con la API del juego, nada
   en combate, ningún secreto guardado, no fabrica nada, sin mensajes.
-- Pendiente: CI y prueba en el juego.
+- CI de `e49f42b`: Verificar, Fugas y Publicar en verde (2026-12-24).
+- 2026-12-28, prueba del usuario en el juego: «funciona perfecto» (sin detalle paso a
+  paso ni la salida de `/roster debug`).
+- Aviso a la sesión de la wiki de que el formato pasa a v5: sin confirmar; el usuario da
+  la tarea por hecha.
 
 ## Resultado
+
+RosterReport 0.8.0 publicado: vista Profesiones con el nivel, las recetas de cada
+personaje y los materiales que hay entre todos. Formato v5.

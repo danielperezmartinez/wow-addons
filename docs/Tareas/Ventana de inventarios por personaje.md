@@ -1,11 +1,11 @@
 ---
 Nombre: Ventana de inventarios por personaje
-Estado: En curso
-Resumen: Ventana de RosterReport (0.7.0) para ver desde cualquier personaje lo que tienen los demás en bolsas, banco y correo - una pestaña lateral por personaje (se reordenan arrastrando), buscador en todos, quién más tiene cada objeto y tecla asignable en el menú de atajos del juego. Escrita y probada en simulación local; publicada y probada en el juego. 0.8.1 añade el botón «Copiar reporte», que abre la ventana de exportar; sin publicar y pendiente de probar en el juego.
+Estado: Hecha
+Resumen: Ventana de RosterReport (0.7.0) para ver desde cualquier personaje lo que tienen los demás en bolsas, banco y correo - una pestaña lateral por personaje (se reordenan arrastrando), buscador en todos, quién más tiene cada objeto y tecla asignable en el menú de atajos del juego. Escrita y probada en simulación local; publicada y probada en el juego. 0.8.1 añade el botón «Copiar reporte», que abre la ventana de exportar; publicada y probada en el juego.
 Decisiones: 2026-12-23 - el usuario pide ver los objetos de sus personajes desde otros. Se amplía RosterReport en vez de crear otro addon, porque ya guarda esos datos y los addons no dependen unos de otros. El usuario quiere una ventana con una pestaña por personaje, tecla asignable y el aspecto común; ve una preview con dos variantes y elige la B (pestañas a un lado), con buscador. Pide poder reordenar las pestañas. 2026-12-28 - pide un botón en la ventana que abra la de copiar el reporte.
 Bloqueada: []
 Fecha de creación: 2026-12-23T23:30:54+01:00
-Última modificación: 2026-12-28T10:37:42+01:00
+Última modificación: 2026-12-28T11:57:01+01:00
 ---
 
 # Ventana de inventarios por personaje
@@ -91,9 +91,14 @@ BagSync, AltBank; búsqueda del 2026-12-23 y la del 2026-12-09 en
 - 0.8.1 (2026-12-28, PC de desarrollo): `luac5.1 -p addons/*/*.lua` en verde y simulación
   con API falsa y datos inventados: el botón abre la ventana de exportar con el JSON
   seleccionado, también al pulsarlo otra vez. Lista de [[normas]] repasada: solo interfaz
-  propia y datos ya guardados. Pendiente: CI y prueba en el juego.
+  propia y datos ya guardados.
+- CI de `12cbb5c`: Verificar, Fugas y Publicar en verde; `latest` apunta a ese commit y
+  `versions.json` da RosterReport 0.8.1 (2026-12-28).
+- 2026-12-28, prueba del usuario en el juego con la 0.8.1: «funciona bien» (sin detalle
+  paso a paso).
 
 ## Resultado
 
 RosterReport 0.7.0 publicado, con la ventana de inventarios: pestañas reordenables,
-buscador, quién más tiene cada objeto y tecla asignable.
+buscador, quién más tiene cada objeto y tecla asignable. La 0.8.1 añade el botón
+«Copiar reporte».
