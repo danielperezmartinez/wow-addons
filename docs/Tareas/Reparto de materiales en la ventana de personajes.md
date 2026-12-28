@@ -1,11 +1,11 @@
 ---
 Nombre: Reparto de materiales en la ventana de personajes
-Estado: En curso
-Resumen: Vista «Reparto» en la ventana de RosterReport. El usuario pega un texto corto que prepara el agente de su wiki personal y ve, por personaje, qué recoger del correo, qué enviar a quién, qué vender y qué misiones entregar, con lo ya enviado detectado solo. RosterReport 0.9.0 escrito y probado en simulación local; publicado, pendiente de la prueba en el juego.
+Estado: Hecha
+Resumen: Vista «Reparto» en la ventana de RosterReport. El usuario pega un texto corto que prepara el agente de su wiki personal y ve, por personaje, qué recoger del correo, qué enviar a quién, qué vender y qué misiones entregar, con lo ya enviado detectado solo. RosterReport 0.9.0 escrito y probado en simulación local; publicado y probado en el juego.
 Decisiones: 2026-12-28 - el usuario pide ver en el juego el reparto que calcula su wiki y saber qué ha enviado ya. El addon solo muestra; no adjunta objetos ni rellena el correo. 2026-12-28 - aprueba el diseño, el formato y la imagen previa.
 Bloqueada: []
 Fecha de creación: 2026-12-28T17:16:58+01:00
-Última modificación: 2026-12-28T17:31:15+01:00
+Última modificación: 2026-12-28T17:50:19+01:00
 ---
 
 # Reparto de materiales en la ventana de personajes
@@ -147,8 +147,10 @@ abreviados o con texto entre paréntesis. El texto resultante ocupa alrededor de
   texto pegado no se ejecuta; sin `OnUpdate`, mensajes ni datos de otros jugadores.
 - CI de `ea057f5`: Verificar, Fugas y Publicar en verde; `latest` apunta a ese commit y
   `versions.json` da RosterReport 0.9.0 (2026-12-28).
-- Pendiente: prueba del usuario en el juego.
+- 2026-12-28, prueba del usuario en el juego con la 0.9.0: «el reparto fue bien» (sin detalle paso a
+  paso ni errores señalados).
 
 ## Resultado
 
-Pendiente.
+RosterReport 0.9.0 publicado, con la vista «Reparto»: se pega un texto preparado fuera del
+juego y se ve, por personaje, qué recoger, enviar, vender y entregar, con lo hecho.

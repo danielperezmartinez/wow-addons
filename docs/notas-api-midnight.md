@@ -93,6 +93,8 @@ existen también `WOW_PROJECT_MAINLINE = 1` y `WOW_PROJECT_CLASSIC = 2`). Palad�
 - **Ventana propia con tecla asignable** (RosterReport 0.7.0, 2026-12-23, el usuario dice que funciona perfecto): un
   `Bindings.xml` en la carpeta del addon (sin ponerlo en el `.toc`), con `category="ADDONS"` y los textos en
   `BINDING_HEADER_…`/`BINDING_NAME_…`, y `GameTooltip:SetItemByID` con líneas añadidas en objetos de otro personaje.
+- **Pegar texto en una ventana propia** (RosterReport 0.9.0, 2026-12-28, el usuario dice que fue bien): un `EditBox`
+  multilínea con `SetMaxLetters(0)` admite Ctrl+V de un texto de varias líneas y se lee con `GetText`.
 - `C_RestrictedActions` no existe; `C_Secrets.GetSpellAuraSecrecy/GetSpellCooldownSecrecy` sí (sin probar).
 
 ---
