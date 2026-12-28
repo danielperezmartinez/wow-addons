@@ -27,9 +27,11 @@ fn main() -> Result<(), slint::PlatformError> {
         item("RosterReport", "0.2.1", "0.2.1", AddonState::UpToDate, "Al día", ""),
         item("CDMPlus", "—", "0.1.0", AddonState::NotInstalled, "No instalado", "Instalar"),
     ])));
-    window.set_externals(ModelRc::new(VecModel::from(vec![item(
-        "ForeverMogIt", "1.3.3", "1.3.4", AddonState::Outdated, "Versión nueva", "Actualizar",
-    )])));
+    window.set_externals(ModelRc::new(VecModel::from(vec![
+        item("ForeverDungeonJournal", "—", "4.0.3", AddonState::NotInstalled, "No instalado", "Instalar"),
+        item("ForeverMogIt", "1.3.3", "1.3.4", AddonState::Outdated, "Versión nueva", "Actualizar"),
+        item("OpenMap", "v0.8.19.2", "v0.8.19.2", AddonState::UpToDate, "Al día", ""),
+    ])));
     if std::env::args().any(|a| a == "--ask") {
         window.set_dialog_title("¿Actualizar Forever MogIt 1.3.4?".into());
         window.set_dialog_text("Forever MogIt es un addon de otro autor (sk0lu), y se descarga de CurseForge (ForeverMogIt-v1.3.4.zip).\n\nEsta versión NO está revisada en el repo (la última revisada es la 1.3.3). Antes de instalarla, mira en su página qué cambia y si trae algo sospechoso.\n\nInstalada: 1.3.3 · Nueva: 1.3.4".into());

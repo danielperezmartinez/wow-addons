@@ -366,11 +366,13 @@ impl App {
             ),
             (None, None) => "Esta versión NO está revisada en el repo.".to_string(),
         };
+        let note = addon.note.map(|n| format!("\n\n{n}")).unwrap_or_default();
         let text = format!(
-            "{} es un addon de otro autor ({}), y se descarga de CurseForge ({}).\n\n{review}\n\nInstalada: {} · Nueva: {}",
+            "{} es un addon de otro autor ({}), y se descarga de CurseForge ({}{}).\n\n{review}{note}\n\nInstalada: {} · Nueva: {}",
             addon.title,
             addon.author,
             file.file_name,
+            size_text(file.size),
             installed.as_deref().unwrap_or("—"),
             file.version,
         );
@@ -440,7 +442,8 @@ impl App {
                         break;
                     }
                 }
-                app.status(format!("Descargando {name}…"), false);
+                let size = job.external.as_ref().map(|(_, file)| size_text(file.size)).unwrap_or_default();
+                app.status(format!("Descargando {name}{size}…"), false);
                 let zip = game_paths::staging_dir(&game).join(format!("{name}.zip"));
                 let download = match &job.external {
                     None => app.client.download_addon(name, &zip),
@@ -590,6 +593,12 @@ fn export_to_desktop(
 /// Where the self-update downloads the new setup.
 fn update_dir() -> PathBuf {
     std::env::temp_dir().join("wow-addons-update")
+}
+
+/// ", 226 MB" for a big download, "" for the small or unknown ones.
+fn size_text(bytes: u64) -> String {
+    let mb = bytes / 1_000_000;
+    if mb >= 10 { format!(", {mb} MB") } else { String::new() }
 }
 
 fn plural(n: usize, one: &str, many: &str) -> String {

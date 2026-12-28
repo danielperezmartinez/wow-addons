@@ -48,7 +48,7 @@ fn external_addons_from_curseforge() {
         let reviewed = addon.last_reviewed().unwrap();
         let file = ExternalRelease {
             file_id: reviewed.file_id,
-            file_name: format!("{}{}.zip", addon.file_prefix, reviewed.version),
+            file_name: addon.file_name(reviewed.version),
             version: reviewed.version.to_string(),
             size: 0,
         };

@@ -28,31 +28,70 @@ pub struct ExternalAddon {
     pub title: &'static str,
     pub author: &'static str,
     pub project_id: u64,
-    /// Release file names are `<prefix><version>.zip`.
+    /// Release file names are `<prefix><version><suffix>.zip`. The version must
+    /// read like the addon's `## Version`, because they are compared as text.
     pub file_prefix: &'static str,
+    pub file_suffix: &'static str,
+    /// Something the review found that the user should know before installing.
+    pub note: Option<&'static str>,
     /// Newest first.
     pub reviewed: &'static [Reviewed],
 }
 
-pub const EXTERNAL_ADDONS: &[ExternalAddon] = &[ExternalAddon {
-    name: "ForeverMogIt",
-    title: "Forever MogIt",
-    author: "sk0lu",
-    project_id: 1821953,
-    file_prefix: "ForeverMogIt-v",
-    reviewed: &[
-        Reviewed {
-            version: "1.3.11",
-            file_id: 10527139,
-            sha256: "e35e25326a57e3b1db9209c52fcbfd233deffcf82843a59c3d597ca05b077fe2",
-        },
-        Reviewed {
-            version: "1.3.3",
-            file_id: 10207543,
-            sha256: "7466d33cf59ecdabbfefc976764148afe00613864761ac2cf3a434d9d18bbd7c",
-        },
-    ],
-}];
+pub const EXTERNAL_ADDONS: &[ExternalAddon] = &[
+    ExternalAddon {
+        name: "ForeverDungeonJournal",
+        title: "DungeonJournal",
+        author: "ExehnTV",
+        project_id: 1707971,
+        file_prefix: "DungeonJournal",
+        file_suffix: "",
+        note: Some(
+            "Ojo: en las mazmorras calcula tu posición, un dato que el juego no da a los addons. Viene activado; se quita en sus opciones con «Desactivar la posición en directo».",
+        ),
+        reviewed: &[Reviewed {
+            version: "4.0.3",
+            file_id: 10662723,
+            sha256: "01bb8b0b01a9a413f18a31e0e9c5298f1ff25496e64581f7f7a8cf82983430e5",
+        }],
+    },
+    ExternalAddon {
+        name: "ForeverMogIt",
+        title: "Forever MogIt",
+        author: "sk0lu",
+        project_id: 1821953,
+        file_prefix: "ForeverMogIt-v",
+        file_suffix: "",
+        note: None,
+        reviewed: &[
+            Reviewed {
+                version: "1.3.11",
+                file_id: 10527139,
+                sha256: "e35e25326a57e3b1db9209c52fcbfd233deffcf82843a59c3d597ca05b077fe2",
+            },
+            Reviewed {
+                version: "1.3.3",
+                file_id: 10207543,
+                sha256: "7466d33cf59ecdabbfefc976764148afe00613864761ac2cf3a434d9d18bbd7c",
+            },
+        ],
+    },
+    ExternalAddon {
+        name: "OpenMap",
+        title: "OpenMap",
+        author: "jigrobbulus",
+        project_id: 1735937,
+        // Its `## Version` keeps the "v".
+        file_prefix: "OpenMap-",
+        file_suffix: "-forever",
+        note: None,
+        reviewed: &[Reviewed {
+            version: "v0.8.19.2",
+            file_id: 10415838,
+            sha256: "c92e6148282f5e78794d8a0c396f19d0c2732885e881b68f962d50c4f5a6fe17",
+        }],
+    },
+];
 
 const CURSEFORGE_API: &str = "https://www.curseforge.com/api/v1/mods/";
 
@@ -76,6 +115,11 @@ impl ExternalAddon {
 
     pub fn download_url(&self, file_id: u64) -> String {
         format!("{CURSEFORGE_API}{}/files/{file_id}/download", self.project_id)
+    }
+
+    /// The release file name of a version.
+    pub fn file_name(&self, version: &str) -> String {
+        format!("{}{version}{}.zip", self.file_prefix, self.file_suffix)
     }
 
     /// The review of this exact file, if it was reviewed.
@@ -117,9 +161,24 @@ struct CfFile {
     /// 4 = approved; missing counts as approved.
     #[serde(default)]
     status: Option<u32>,
+    /// Game versions the file is for ("1.60.1", "12.1.5"...).
+    #[serde(default)]
+    game_versions: Vec<String>,
 }
 
-/// The newest stable, approved file of `addon` in a CurseForge files page.
+/// Forever is 1.60 and later; the other clients (Classic Era 1.15, TBC 2.5,
+/// retail 12.1...) may share the project. A file that names no version counts.
+fn is_for_forever(versions: &[String]) -> bool {
+    versions.is_empty()
+        || versions.iter().any(|v| {
+            v.strip_prefix("1.")
+                .and_then(|rest| rest.split('.').next())
+                .and_then(|minor| minor.parse::<u32>().ok())
+                .is_some_and(|minor| minor >= 60)
+        })
+}
+
+/// The newest stable, approved Forever file of `addon` in a CurseForge files page.
 pub fn latest_from_json(addon: &ExternalAddon, json: &str) -> Result<ExternalRelease> {
     let page: FilesPage = serde_json::from_str(json.trim_start_matches('\u{feff}'))
         .map_err(|e| Error::Format(format!("lista de ficheros de CurseForge no válida: {e}")))?;
@@ -127,8 +186,9 @@ pub fn latest_from_json(addon: &ExternalAddon, json: &str) -> Result<ExternalRel
         .data
         .into_iter()
         .filter(|f| f.project_id == addon.project_id && f.release_type == 1 && f.status.unwrap_or(4) == 4)
+        .filter(|f| is_for_forever(&f.game_versions))
         .max_by_key(|f| f.id)
-        .ok_or_else(|| Error::Format(format!("CurseForge no tiene ninguna versión estable de {}", addon.title)))?;
+        .ok_or_else(|| Error::Format(format!("CurseForge no tiene ninguna versión estable de {} para Forever", addon.title)))?;
     let version = version_from_file_name(addon, &file.file_name).ok_or_else(|| {
         Error::Format(format!("nombre de fichero inesperado en CurseForge: «{}»", file.file_name))
     })?;
@@ -138,7 +198,10 @@ pub fn latest_from_json(addon: &ExternalAddon, json: &str) -> Result<ExternalRel
 /// `ForeverMogIt-v1.3.3.zip` → `1.3.3`. Only plain versions (digits, letters,
 /// '.', '-', '_') are accepted, because the text is shown and compared.
 fn version_from_file_name(addon: &ExternalAddon, file_name: &str) -> Option<String> {
-    let version = file_name.strip_prefix(addon.file_prefix)?.strip_suffix(".zip")?;
+    let version = file_name
+        .strip_prefix(addon.file_prefix)?
+        .strip_suffix(".zip")?
+        .strip_suffix(addon.file_suffix)?;
     (is_valid_addon_name(version) && version.len() <= 32).then(|| version.to_string())
 }
 
@@ -205,6 +268,28 @@ mod tests {
             },
             "betas and files not approved are skipped"
         );
+    }
+
+    #[test]
+    fn other_clients_are_skipped() {
+        let file = |project: u64, id: u64, name: &str, game: &str| {
+            format!(
+                "{{\"id\":{id},\"projectId\":{project},\"fileName\":\"{name}\",\"fileLength\":5,\"releaseType\":1,\"status\":4,\"gameVersions\":[\"{game}\"]}}"
+            )
+        };
+        let map = find("OpenMap").unwrap();
+        let retail = file(1735937, 10415842, "OpenMap-v0.8.19.2-retail.zip", "12.1.5");
+        let forever = file(1735937, 10415838, "OpenMap-v0.8.19.2-forever.zip", "1.60.1");
+        let latest = latest_from_json(map, &format!("{{\"data\":[{retail},{forever}]}}")).unwrap();
+        assert_eq!((latest.file_id, latest.version.as_str()), (10415838, "v0.8.19.2"), "retail is newer");
+        assert_eq!(map.file_name(&latest.version), latest.file_name);
+        assert!(latest_from_json(map, &format!("{{\"data\":[{retail}]}}")).is_err(), "only retail");
+
+        let journal = find("ForeverDungeonJournal").unwrap();
+        let era = file(1707971, 10700000, "DungeonJournalClassicEra.zip", "1.15.9");
+        let forever = file(1707971, 10662723, "DungeonJournal4.0.3.zip", "1.60.1");
+        let latest = latest_from_json(journal, &format!("{{\"data\":[{era},{forever}]}}")).unwrap();
+        assert_eq!((latest.file_id, latest.version.as_str()), (10662723, "4.0.3"), "Classic Era is newer");
     }
 
     #[test]

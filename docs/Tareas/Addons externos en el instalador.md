@@ -1,11 +1,11 @@
 ---
 Nombre: Addons externos en el instalador
 Estado: En curso
-Resumen: El instalador (tools/addon-updater 0.3.0) instala y actualiza también addons de otros autores desde CurseForge, en una sección aparte ("Addons externos"). "Actualizar todo" no los toca; su botón pregunta antes de instalar y dice si esa versión está revisada en el repo. Primer externo - Forever MogIt (sk0lu), 1.3.3 auditada y limpia. 0.3.0 publicada (CI en verde); falta la prueba en el PC de juego.
-Decisiones: 2026-12-12. El usuario pide addons externos en el instalador - categoría aparte con separador, "Actualizar todo" solo para los nuestros y sin preguntar como hasta ahora, y el botón de cada externo pregunta antes de instalar para poder revisar la versión nueva. Antes, auditoría de Forever MogIt 1.3.3 - limpia. La lista de externos va fija en el código del instalador (añadir uno exige revisarlo y publicar instalador). La pregunta sale también al instalar por primera vez, no solo al actualizar.
+Resumen: El instalador (tools/addon-updater) instala y actualiza también addons de otros autores desde CurseForge, en una sección aparte ("Addons externos"). "Actualizar todo" no los toca; su botón pregunta antes de instalar y dice si esa versión está revisada en el repo. Externos - Forever MogIt (sk0lu), OpenMap (mapa del mundo único) y DungeonJournal (mazmorras), los tres auditados. La 0.4.0 añade los dos últimos; falta publicarla y la prueba en el PC de juego.
+Decisiones: 2026-12-12. El usuario pide addons externos en el instalador - categoría aparte con separador, "Actualizar todo" solo para los nuestros y sin preguntar como hasta ahora, y el botón de cada externo pregunta antes de instalar para poder revisar la versión nueva. Antes, auditoría de Forever MogIt 1.3.3 - limpia. La lista de externos va fija en el código del instalador (añadir uno exige revisarlo y publicar instalador). La pregunta sale también al instalar por primera vez, no solo al actualizar. 2026-12-28 - el usuario quería un addon propio de mapa del mundo único con solo los extras que le interesan; antes prueba OpenMap, y de paso DungeonJournal. Si OpenMap no le convence, se vuelve a plantear el propio.
 Bloqueada: []
 Fecha de creación: 2026-12-12T11:10:00+01:00
-Última modificación: 2026-12-23T10:08:10+01:00
+Última modificación: 2026-12-28T12:30:00+01:00
 ---
 
 # Addons externos en el instalador
@@ -39,6 +39,16 @@ pasan por [[normas]] como código nuestro, pero sí se auditan antes de añadirl
   no se instala). Se instala con el mismo `installer::install` que los
   nuestros: el `.zip` solo puede traer la carpeta del addon, sin rutas raras, y
   nunca con el juego abierto.
+- Un proyecto de CurseForge puede publicar para varios clientes (OpenMap: Retail
+  y Forever; DungeonJournal: Classic Era y TBC). Solo cuentan los ficheros cuya
+  versión de juego es la 1.60 o posterior (`is_for_forever`). `file_prefix` y
+  `file_suffix` se eligen para que la versión salga igual que el `## Version` del
+  `.toc`, porque se comparan como texto (OpenMap lleva la «v»).
+- La descarga de un `.zip` tiene 30 minutos de límite (antes 60 segundos) y falla
+  si pasa 1 minuto sin recibir datos: OpenMap pesa 226 MB. El tamaño sale en la
+  pregunta y en la línea de estado.
+- `note`: aviso propio de un addon que sale en su pregunta (lo usa
+  DungeonJournal).
 - Interfaz: la lista de antes pasa a "Addons del repo"; debajo, separada por su
   cabecera, "Addons externos · de otros autores · cada actualización pregunta
   antes". "Actualizar todo" solo usa la lista del repo. El botón de un externo
@@ -125,9 +135,82 @@ pasan por [[normas]] como código nuestro, pero sí se auditan antes de añadirl
 - Conclusión: limpia. El instalador 0.3.0 avisa de que no está revisada y solo
   comprueba su tamaño; el 0.3.1 la trae como revisada, con su SHA-256.
 
+## Auditoría de OpenMap 0.8.19.2 (2026-12-28)
+
+- Fuente: CurseForge, proyecto 1735937, fichero 10415838
+  (`OpenMap-v0.8.19.2-forever.zip`, 226 344 466 bytes, SHA-256
+  `c92e6148282f5e78794d8a0c396f19d0c2732885e881b68f962d50c4f5a6fe17`). Autor
+  jigrobbulus, licencia MIT. 3753 ficheros: 108 `.lua`, 8 `.xml` y 3632 imágenes
+  (589 MB descomprimido). Ningún ejecutable.
+- **Igual que su repo público** (`openmap-world/openmap`, etiqueta `v0.8.19.2`):
+  todos los `.lua`, `.xml` y el `.toc` coinciden, salvo la línea de versión que
+  pone el empaquetado. Las imágenes no se han comparado.
+- **Librerías**: LibStub, CallbackHandler y Ace3. 9 ficheros de Ace3 son de una
+  revisión anterior a la actual del repo oficial; se revisaron las diferencias de
+  6 y son mejoras de Ace3. Los otros 3 (`AceGUIContainer-DropDownGroup`,
+  `AceGUIContainer-InlineGroup`, `AceGUIWidget-ColorPicker`) solo se sabe que
+  difieren en unas pocas líneas.
+- Los ficheros de datos no llaman a nada, salvo `Tiles.lua` (10 llamadas).
+  Escribe solo sus globales.
+- Único `loadstring`: `Map/QuestieDB.lua`, para leer tablas del addon QuestieDB si
+  está instalado. No recibe nada de otros jugadores.
+- **Mensajes a otros** (`OpenMapLoc` y los de marcas, con límite de envío):
+  - Tu posición, a la hermandad y a los amigos que usan OpenMap: **apagado de
+    serie**; lo pregunta una vez al abrir el mapa. Nunca dentro de mazmorras,
+    bandas ni campos de batalla.
+  - **De serie**, un saludo oculto con la versión del addon a cada amigo que se
+    conecta. Se evita apagando «Amigos en el mapa», «Miembros de la hermandad en
+    el mapa» y «Compartir tu ubicación».
+  - Marcas del mapa, solo al pulsar compartir; las que llegan preguntan antes.
+- Cambia opciones del juego (coordenadas y fundido del mapa, tamaño de ventana) y
+  devuelve las coordenadas y el fundido al salir. Los FPS y el vsync, solo durante
+  su prueba de rendimiento o si se pone un límite.
+- **No hay**: chat visible, oro, correo, subasta, comercio, macros ni acciones por
+  el jugador. Sus botones seguros solo pulsan los del mapa, con mando.
+- Conclusión: limpio. Modifica el mapa del juego en vez de abrir otro, así que un
+  posible *taint* solo se ve jugando. Pide desactivar otros addons de mapa.
+
+## Auditoría de DungeonJournal 4.0.3 (2026-12-28)
+
+- Fuente: CurseForge, proyecto 1707971, fichero 10662723 (`DungeonJournal4.0.3.zip`,
+  45 675 651 bytes, SHA-256
+  `01bb8b0b01a9a413f18a31e0e9c5298f1ff25496e64581f7f7a8cf82983430e5`). Autor
+  ExehnTV, todos los derechos reservados, sin repo público. Carpeta
+  `ForeverDungeonJournal`; 1010 ficheros: 102 `.lua` y 903 imágenes. Ningún
+  ejecutable.
+- Son unos 12 MB de Lua: se ha revisado por los globales que usa (bytecode) y
+  leyendo el código de cada llamada delicada, **no línea a línea**. Legible, sin
+  ofuscar, pero con los comentarios quitados.
+- **No hay**: `loadstring`, `RunScript`, `setfenv`, oro, correo, subasta, comercio
+  ni acceso a los datos de otros addons por esas vías.
+- LibDeflate 1.0.2: mismo bytecode que la oficial, salvo el año del copyright y
+  una línea que la expone como `FDJLibDeflate`.
+- **Posición en mazmorra, activada de serie** (`Systems/DungeonPosition.lua`): el
+  juego no da a los addons la posición dentro de instancias. El addon la deduce:
+  cambia el punto de seguimiento a sitios conocidos, oculta la flecha del juego,
+  mide dónde la coloca en pantalla y calcula dónde estás. Usa API permitida y se
+  salta los valores secretos, pero rodea una restricción: en un addon nuestro lo
+  prohíbe [[normas]] (apartado 3). No se envía a nadie. Se apaga en sus opciones
+  con «Desactivar la posición en directo» (también hay un botón en el mapa).
+- **Automatismos, apagados de serie**: aceptar y entregar las misiones de la ruta
+  y coger el vuelo que marca la flecha. Recomendado no activarlos.
+- Solo al pulsar: seleccionar un jefe (y marcar a los raros), compartir misiones,
+  buscar o publicar grupo, usar un objeto, abandonar misión (con la pregunta del
+  juego). Son botones seguros del juego.
+- Mensajes a otros: solo su versión, a la hermandad y al grupo, para avisar de
+  actualizaciones.
+- Guarda un registro de mazmorras con el nombre y la clase de los compañeros de
+  grupo, solo en su archivo local.
+- "Exportar" crea un código con personaje, reino, misiones, talentos y mazmorras
+  para pegarlo a mano en `foreverjournal.pro`. El addon no puede enviarlo solo.
+- Conclusión: sin código malicioso, con el aviso de la posición, que el instalador
+  enseña antes de instalar.
+
 ## Criterios de finalización
 
 - El instalador 0.3.0 publicado en la release `instalador` (CI en verde).
+- El instalador 0.4.0 publicado, y OpenMap y DungeonJournal instalados con él en
+  el PC de juego.
 - En el PC de juego: la sección "Addons externos" sale aparte; "Actualizar
   todo" no toca Forever MogIt; su botón pregunta antes e instala la 1.3.3, que
   pasa a "Al día", y el enlace abre su página de CurseForge.
@@ -149,6 +232,11 @@ pasan por [[normas]] como código nuestro, pero sí se auditan antes de añadirl
 - 2026-12-23, instalador 0.3.1 (1.3.11 revisada), en local: clippy limpio y
   `cargo test` en verde; la prueba en vivo descarga la 1.3.11, coincide con su
   SHA-256 y se instala. Falta publicarlo.
+- 2026-12-28, instalador 0.4.0, en local: `cargo test` en verde (32 de la lógica,
+  1 nueva: ficheros de otros clientes), clippy limpio y la prueba en vivo descarga
+  los tres externos, coinciden con su SHA-256 y se instalan. La lista y la
+  pregunta con el aviso caben en la ventana (imagen generada). Falta publicarlo.
+  CurseForge ya ofrece Forever MogIt 1.3.14, sin revisar.
 - Pendiente: prueba en el PC de juego. Con esta versión se prueba también la
   actualización automática pendiente de
   [[Instalador en Rust con aspecto de Forever]] (0.2.0 → 0.3.0).
@@ -172,6 +260,20 @@ pasan por [[normas]] como código nuestro, pero sí se auditan antes de añadirl
 5. Vuelve a pulsarlo y acepta: debe quedar "Al día" con 1.3.3. En el juego,
    el addon aparece en la lista de addons como "Forever MogIt".
 6. Cuenta en una frase qué viste.
+
+Con la 0.4.0, OpenMap y DungeonJournal:
+
+1. Con el juego cerrado, pulsa "Instalar" en OpenMap. Son 226 MB: tarda, y la
+   línea de estado dice "Descargando OpenMap, 226 MB…". Debe quedar "Al día" con
+   `v0.8.19.2`.
+2. Pulsa "Instalar" en ForeverDungeonJournal: la pregunta debe traer el aviso de
+   la posición. Debe quedar "Al día" con `4.0.3`.
+3. Entra al juego y abre el mapa (M). Cuando pregunte si compartes tu ubicación,
+   elige lo que prefieras. Acerca y aleja con la rueda entre zonas, y prueba a
+   abrir el mapa también en combate.
+4. Escribe `/dj`, entra en las opciones y marca «Desactivar la posición en
+   directo» si no la quieres, antes de entrar en una mazmorra.
+5. Cuenta qué extras de OpenMap te sobran y cuáles usas, y si sale algún error.
 
 ## Resultado
 

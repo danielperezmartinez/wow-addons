@@ -26,6 +26,9 @@ pub const APP_RELEASE: &str = "https://github.com/danielperezmartinez/wow-addons
 pub const APP_JSON_URL: &str = "https://github.com/danielperezmartinez/wow-addons/releases/download/instalador/app.json";
 
 const TIMEOUT: Duration = Duration::from_secs(60);
+/// Whole download of a .zip: some external addons weigh over 200 MB. A stalled
+/// connection still fails after `TIMEOUT` without data.
+const DOWNLOAD_TIMEOUT: Duration = Duration::from_secs(30 * 60);
 
 /// The app as published in the `instalador` release (its app.json).
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -72,6 +75,7 @@ impl Client {
     pub fn new(app_version: &str) -> Client {
         let config = ureq::Agent::config_builder()
             .timeout_global(Some(TIMEOUT))
+            .timeout_per_read(Some(TIMEOUT))
             .user_agent(format!("wow-addons-AddonUpdater/{app_version}"))
             .http_status_as_error(false)
             .build();
@@ -116,11 +120,14 @@ impl Client {
         verify_external(addon, file, destination)
     }
 
-    fn call(&self, url: &str, what: &str) -> Result<ureq::http::Response<ureq::Body>> {
+    fn call(&self, url: &str, what: &str, timeout: Duration) -> Result<ureq::http::Response<ureq::Body>> {
         // Never reuse a cached copy: the releases are replaced in place.
         let response = self
             .agent
             .get(url)
+            .config()
+            .timeout_global(Some(timeout))
+            .build()
             .header("Cache-Control", "no-cache, no-store")
             .header("Pragma", "no-cache")
             .call()
@@ -133,12 +140,12 @@ impl Client {
     }
 
     fn get_bytes(&self, url: &str, what: &str) -> Result<Vec<u8>> {
-        let mut response = self.call(url, what)?;
+        let mut response = self.call(url, what, TIMEOUT)?;
         response.body_mut().read_to_vec().map_err(network_error)
     }
 
     fn download(&self, url: &str, what: &str, destination: &Path) -> Result<()> {
-        let response = self.call(url, what)?;
+        let response = self.call(url, what, DOWNLOAD_TIMEOUT)?;
         if let Some(parent) = destination.parent().filter(|p| !p.as_os_str().is_empty()) {
             fs::create_dir_all(parent)?;
         }
@@ -319,6 +326,8 @@ mod tests {
             author: "someone",
             project_id: 1,
             file_prefix: "Demo-v",
+            file_suffix: "",
+            note: None,
             reviewed: &[external::Reviewed { version: "1.0", file_id: 7, sha256: HELLO_SHA }],
         };
         let file = |id: u64, size: u64| ExternalRelease { file_id: id, file_name: "Demo-v1.0.zip".into(), version: "1.0".into(), size };
