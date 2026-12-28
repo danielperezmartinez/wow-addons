@@ -1,11 +1,11 @@
 ---
 Nombre: Addons externos en el instalador
 Estado: En curso
-Resumen: El instalador (tools/addon-updater) instala y actualiza también addons de otros autores desde CurseForge, en una sección aparte ("Addons externos"). "Actualizar todo" no los toca; su botón pregunta antes de instalar y dice si esa versión está revisada en el repo. Externos - Forever MogIt (sk0lu), OpenMap (mapa del mundo único) y DungeonJournal (mazmorras), los tres auditados. La 0.4.0 añade los dos últimos; falta publicarla y la prueba en el PC de juego.
+Resumen: El instalador (tools/addon-updater) instala y actualiza también addons de otros autores desde CurseForge, en una sección aparte ("Addons externos"). "Actualizar todo" no los toca; su botón pregunta antes de instalar y dice si esa versión está revisada en el repo. Externos - Forever MogIt (sk0lu), OpenMap (mapa del mundo único) y DungeonJournal (mazmorras), los tres auditados. La 0.4.0, publicada, añade los dos últimos; la 0.4.1 da por revisado Forever MogIt 1.3.14. Falta la prueba en el PC de juego.
 Decisiones: 2026-12-12. El usuario pide addons externos en el instalador - categoría aparte con separador, "Actualizar todo" solo para los nuestros y sin preguntar como hasta ahora, y el botón de cada externo pregunta antes de instalar para poder revisar la versión nueva. Antes, auditoría de Forever MogIt 1.3.3 - limpia. La lista de externos va fija en el código del instalador (añadir uno exige revisarlo y publicar instalador). La pregunta sale también al instalar por primera vez, no solo al actualizar. 2026-12-28 - el usuario quería un addon propio de mapa del mundo único con solo los extras que le interesan; antes prueba OpenMap, y de paso DungeonJournal. Si OpenMap no le convence, se vuelve a plantear el propio.
 Bloqueada: []
 Fecha de creación: 2026-12-12T11:10:00+01:00
-Última modificación: 2026-12-28T12:30:00+01:00
+Última modificación: 2026-12-28T14:10:00+01:00
 ---
 
 # Addons externos en el instalador
@@ -135,6 +135,21 @@ pasan por [[normas]] como código nuestro, pero sí se auditan antes de añadirl
 - Conclusión: limpia. El instalador 0.3.0 avisa de que no está revisada y solo
   comprueba su tamaño; el 0.3.1 la trae como revisada, con su SHA-256.
 
+## Revisión de Forever MogIt 1.3.14 (2026-12-28)
+
+- Fichero 10658767 (`ForeverMogIt-v1.3.14.zip`, 302 074 bytes, SHA-256
+  `26a5f402ef6f89a3b4d074c872a1662fb7329b5885c75cb291442826f887dc61`).
+  Comparado entero con la 1.3.11 revisada; incluye lo de la 1.3.12 y la 1.3.13.
+- Sin cambios: las 4 librerías, los 4 ficheros de datos, `Catalog.lua`,
+  `Learn.lua` y `Tooltip.lua`. Mismos 17 ficheros.
+- Código nuevo: ventana de tamaño libre y a pantalla completa (`/fmog full`), y
+  arreglos de la vista 3D que se recargaba sin parar.
+- Un solo global nuevo, de lectura: `C_Texture` (iconos del botón).
+- En mazmorra, si el juego oculta si el tooltip está visible, usa los avisos
+  `OnShow`/`OnHide` del propio tooltip; solo decide si se ve la vista 3D.
+- Conclusión: limpia. El instalador 0.4.0 avisa de que no está revisada; el 0.4.1
+  la trae como revisada.
+
 ## Auditoría de OpenMap 0.8.19.2 (2026-12-28)
 
 - Fuente: CurseForge, proyecto 1735937, fichero 10415838
@@ -235,8 +250,9 @@ pasan por [[normas]] como código nuestro, pero sí se auditan antes de añadirl
 - 2026-12-28, instalador 0.4.0, en local: `cargo test` en verde (32 de la lógica,
   1 nueva: ficheros de otros clientes), clippy limpio y la prueba en vivo descarga
   los tres externos, coinciden con su SHA-256 y se instalan. La lista y la
-  pregunta con el aviso caben en la ventana (imagen generada). Falta publicarlo.
-  CurseForge ya ofrece Forever MogIt 1.3.14, sin revisar.
+  pregunta con el aviso caben en la ventana (imagen generada).
+- 2026-12-28, push de `cf7864b` a `main`: CI entero en verde; la release
+  `instalador` apunta a ese commit (0.4.0) y el `.exe` coincide con su SHA-256.
 - Pendiente: prueba en el PC de juego. Con esta versión se prueba también la
   actualización automática pendiente de
   [[Instalador en Rust con aspecto de Forever]] (0.2.0 → 0.3.0).
