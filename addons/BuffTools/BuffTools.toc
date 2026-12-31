@@ -1,8 +1,8 @@
 ## Interface: 16001
 ## Title: BuffTools
-## Notes: A second buff box that keeps your buffs sorted by category, always in the same order, and can show a faded icon for the ones you choose when they are missing. Only shows. /bufos
+## Notes: A second buff box that keeps your buffs sorted by category, always in the same order, and can show a faded icon for the ones you choose when they are missing. With a line of your own for the buffs you pick. Only shows. /bufos
 ## Author: wow-addons
-## Version: 0.2.0
+## Version: 0.3.0
 ## SavedVariables: BuffToolsDB
 ## SavedVariablesPerCharacter: BuffToolsCharDB
 ## IconTexture: Interface\Icons\Spell_Holy_MagicalSentry
@@ -13,6 +13,7 @@
 Theme.lua
 Data.lua
 Roster.lua
+Strip.lua
 Box.lua
 Options.lua
 BuffTools.lua

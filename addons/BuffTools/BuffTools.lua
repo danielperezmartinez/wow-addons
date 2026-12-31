@@ -3,12 +3,13 @@
 -- by default only while somebody in the group could give them.
 --
 -- It only shows: it never reads an aura in combat, casts, warns or decides anything. The game's
--- own buff box is left as it is.
+-- own buff box can be hidden, and comes back by itself in Edit Mode or if ours fails.
 --
 -- Files: Theme.lua (look of the windows), Data.lua (spells, generated), Roster.lua (who can
--- give what), Box.lua (the box), Options.lua (settings window), this file (saved options, events,
+-- give what), Strip.lua (the player's own line), Box.lua (the box), Options.lua (settings window), this file (saved options, events,
 -- placing, commands, menu).
--- Saved: BuffToolsDB (position, size and direction) and BuffToolsCharDB (chosen buffs, per character).
+-- Saved: BuffToolsDB (position, size, direction, game's box hidden) and BuffToolsCharDB (chosen
+-- buffs, per character).
 -- Code in English; texts the player reads in Spanish.
 
 local ADDON_NAME, ns = ...
@@ -18,7 +19,8 @@ local function p(msg) print("|cff66ccffBuffTools|r " .. tostring(msg)) end
 ns.p = p
 
 -- As the game's own box comes: rows that go left and down.
-local DEFAULTS = { scale = 1, perRow = 8, vertical = false, right = false, up = false }
+local DEFAULTS = { scale = 1, perRow = 8, vertical = false, right = false, up = false,
+  hideOriginal = false }
 local DEFAULT_POS = { "TOPRIGHT", "TOPRIGHT", -230, -190 } -- under the game's own box
 
 ------------------------------------------------------------------------------------------
@@ -35,7 +37,7 @@ T.Panel(sample)
 sample:SetBackdropColor(1, 1, 1, 0.8)
 sample:Hide()
 local lineNames = {}
-for i, text in ipairs({ "Curas y escudos", "Bufos de grupo", "Tus bufos", "Todo lo demás" }) do
+for i, text in ipairs({ "Tu franja", "Curas y escudos", "Bufos de grupo", "Tus bufos", "Todo lo demás" }) do
   local name = sample:CreateFontString(nil, "OVERLAY")
   T.SetFont(name, "text", T.size.small)
   T.SetColor(name, T.color.gold)
@@ -50,9 +52,10 @@ hint:SetText("Arrastra. Clic derecho: bloquear.")
 
 -- Writes the name of each line where its first icon goes.
 local function updateSample()
-  local g = Box.Geometry(ns.db)
+  local g = Box.Geometry(ns.db, #ns.Strip.Entries() > 0)
+  lineNames[1]:SetShown(g.first == 1)
   for i, name in ipairs(lineNames) do
-    local x, y = Box.Offset(g, i - 1, 0)
+    local x, y = Box.Offset(g, i - 2 + g.first, 0)
     name:ClearAllPoints()
     name:SetPoint(g.corner, sample, g.corner, x + (g.right and 6 or -6), y + (g.up and 12 or -12))
     name:SetWidth(g.vertical and g.stepX - 8 or g.perRow * g.stepX - 12)
@@ -60,11 +63,34 @@ local function updateSample()
   end
 end
 
+------------------------------------------------------------------------------------------
+-- The game's own box
+------------------------------------------------------------------------------------------
+
+-- It is hung from a hidden frame of ours, so it goes on working as always, only unseen. In
+-- Edit Mode it goes back to its place, to be able to select it.
+local cellar = CreateFrame("Frame", nil, UIParent)
+cellar:Hide()
+local stored = false
+
+local function updateOriginal()
+  local editing = EditModeManagerFrame and EditModeManagerFrame:IsEditModeActive()
+  local hide = ns.db.hideOriginal and Box.Works() and not editing or false
+  if hide == stored or not BuffFrame then return end
+  if InCombatLockdown() and BuffFrame:IsProtected() then return end -- tried again after the fight
+  local strata, level = BuffFrame:GetFrameStrata(), BuffFrame:GetFrameLevel()
+  BuffFrame:SetParent(hide and cellar or UIParent)
+  BuffFrame:SetFrameStrata(strata)
+  BuffFrame:SetFrameLevel(level)
+  stored = hide
+end
+
 -- After a change of the options of the box.
 function ns.ApplyOptions()
   root:SetScale(ns.db.scale)
   updateSample()
   Box.Apply()
+  updateOriginal()
 end
 
 local function applyPosition()
@@ -117,7 +143,10 @@ events:SetScript("OnEvent", function(self, event, arg1)
     end
     ns.charDB.missing = ns.charDB.missing or {}
     ns.charDB.always = ns.charDB.always or {}
+    ns.Strip.Load()
     applyPosition()
+    EventRegistry:RegisterCallback("EditMode.Enter", updateOriginal, ADDON_NAME)
+    EventRegistry:RegisterCallback("EditMode.Exit", updateOriginal, ADDON_NAME)
     -- Everything that can change who gives a buff, or that ends a time of secret auras.
     for _, name in ipairs({ "PLAYER_ENTERING_WORLD", "GROUP_ROSTER_UPDATE", "SPELLS_CHANGED",
       "PLAYER_LEVEL_UP", "UNIT_CONNECTION", "PLAYER_REGEN_ENABLED", "ADDON_RESTRICTION_STATE_CHANGED" }) do
@@ -128,6 +157,7 @@ events:SetScript("OnEvent", function(self, event, arg1)
     if Box.lastError then p("la caja no se ha podido crear; escribe /bufos estado y copia lo que salga.") end
   else
     Box.Schedule()
+    updateOriginal()
   end
 end)
 
@@ -141,7 +171,7 @@ function ns.ResetBox()
   applyPosition()
   ns.ApplyOptions()
   ns.RefreshOptions()
-  p("posición, tamaño y dirección de fábrica.")
+  p("posición, tamaño y dirección de fábrica, y la caja del juego a la vista.")
 end
 
 local function printStatus()

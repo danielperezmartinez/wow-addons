@@ -20,7 +20,7 @@ Addons:
 
 - `RaidStyleFrames` — aspecto de marco de banda para los marcos de jugador, mascota, objetivo y objetivo del objetivo. Solo visual. `/rsf`.
 - `RosterReport` — anota lo que cada personaje lleva en bolsas, banco, correo y equipo, y sus profesiones y recetas, para verlo desde cualquier otro (ventana con una pestaña por personaje, con tecla asignable) y para usarlo fuera del juego. También muestra un reparto de materiales pegado como texto, con lo ya enviado. Solo lectura. `/roster`.
-- `BuffTools` — segunda caja de bufos ordenada por categorías, con iconos apagados opcionales para los que faltan. Solo muestra. `/bufos`.
+- `BuffTools` — segunda caja de bufos ordenada por categorías, con una franja propia para los que elijas e iconos apagados opcionales para los que faltan. Puede ocultar la del juego. Solo muestra. `/bufos`.
 - `AuctionTools` — precio de la subasta en el tooltip de los objetos; se actualiza al visitar a un subastador. También una ventana, con tecla asignable, para buscar desde cualquier sitio los precios ya leídos. Solo lectura. `/subasta`.
 
 ## Enlazar con el juego

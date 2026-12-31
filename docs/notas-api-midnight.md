@@ -103,6 +103,9 @@ existen también `WOW_PROJECT_MAINLINE = 1` y `WOW_PROJECT_CLASSIC = 2`). Palad�
   perjuicios sobre aliados, no. Los ID son exactos: hay que listar todos los rangos. Los botones solo se tocan con
   seguridad en `initializeFrame`; el tamaño del contenedor es secreto. El código del cliente de Forever está en la
   rama `forever` de `Gethe/wow-ui-source`, y sus tablas en wago.tools (producto `wowf`).
+- En ese contenedor (leído en el código del cliente): un `includeSpellIDs` vacío no deja pasar nada; `elementSpacing`
+  ya se aplica tras el último icono de un grupo y `groupSpacing` se suma a él; `AddItemEnchantment` enseña venenos y
+  aceites; `HasItemEnchantment` es privado. La caja nativa de bufos (`BuffFrame`) no tiene ajuste de visibilidad.
 - `C_RestrictedActions` no existe; `C_Secrets.GetSpellAuraSecrecy/GetSpellCooldownSecrecy` sí (sin probar).
 
 ---

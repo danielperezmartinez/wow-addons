@@ -67,6 +67,7 @@ end
 local function playerCan(entry)
   local _, class = UnitClass("player")
   if class ~= entry.class then return false end
+  if entry.spell then return knows(entry.spell) end
   if entry.aura then return UnitLevel("player") >= entry.level end
   for _, id in ipairs(entry.ids) do
     if knows(id) then return true end
@@ -74,8 +75,10 @@ local function playerCan(entry)
   return false
 end
 
--- How many people could give this buff to the player. Own buffs only count the player.
+-- How many people could give this buff to the player. Own buffs only count the player. For a
+-- buff the player added by hand nobody knows, so it counts as obtainable.
 function Roster.Casters(entry, ownOnly)
+  if entry.category == "custom" then return 1 end
   local count = playerCan(entry) and 1 or 0
   if ownOnly then return count end
   local wantParty = entry.party or not IsInRaid()

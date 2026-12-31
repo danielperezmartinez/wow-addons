@@ -24,10 +24,12 @@ CLASS_MASK = {
     "SHAMAN": 64, "MAGE": 128, "WARLOCK": 256, "DRUID": 1024,
 }
 
-# key, class, spell names, options. Options:
+# key, class, spell names (or IDs, when several classes share the name), options. Options:
 #   label  Spanish name for a family of equivalent spells (otherwise the client's name)
 #   party  reaches only the caster's own party, also in a raid
 #   aura   the buff is not the spell the caster learns (totems, pets, passive auras)
+#   own    (TRACK) only the player can put it on themselves
+#   spell  (TRACK) spell the player must know, when the buff is another one; also the icon
 HEALS = [
     ("renew", "PRIEST", ["Renew", "Lightwell Renew"]),
     ("mending", "PRIEST", ["Prayer of Mending"]),
@@ -115,6 +117,68 @@ OWN = [
     ("shieldwall", "WARRIOR", ["Shield Wall"]),
     ("berserkerrage", "WARRIOR", ["Berserker Rage"]),
 ]
+# Short buffs, procs and cooldowns: only offered for the player's own strip. Outside it they
+# stay with "everything else".
+OWN_AURA = {"own": 1, "aura": 1}
+TRACK = [
+    ("soulstone", "WARLOCK", ["Soulstone Resurrection"], {"aura": 1, "level": 18}),
+    ("spellstone", "WARLOCK", ["Spellstone", "Greater Spellstone", "Major Spellstone"],
+     {**OWN_AURA, "level": 36, "label": "Piedra de hechizos (cualquiera)"}),
+    ("voidsacrifice", "WARLOCK", ["Sacrifice"],
+     {**OWN_AURA, "level": 16, "label": "Sacrificio (escudo del abisario)"}),
+    ("demonsacrifice", "WARLOCK", [18789, 18790, 18791, 18792],
+     {"own": 1, "spell": 18788, "label": "Sacrificio demoníaco"}),
+    ("shadowtrance", "WARLOCK", ["Shadow Trance"], {**OWN_AURA, "level": 10}),
+    ("feldomination", "WARLOCK", ["Fel Domination"], {"own": 1}),
+    ("metamorphosis", "WARLOCK", ["Metamorphosis"], {"own": 1}),
+    ("arcanepower", "MAGE", ["Arcane Power"], {"own": 1}),
+    ("presenceofmind", "MAGE", ["Presence of Mind"], {"own": 1}),
+    ("magecasting", "MAGE", [12536], {**OWN_AURA, "level": 10}),
+    ("combustion", "MAGE", ["Combustion"], {"own": 1}),
+    ("evocation", "MAGE", ["Evocation"], {"own": 1}),
+    ("iceblock", "MAGE", ["Ice Block"], {"own": 1}),
+    ("icyveins", "MAGE", ["Icy Veins"], {"own": 1}),
+    ("powerinfusion", "PRIEST", ["Power Infusion"], {"level": 40}),
+    ("painsuppression", "PRIEST", ["Pain Suppression"]),
+    ("innerfocus", "PRIEST", ["Inner Focus"], {"own": 1}),
+    ("spirittap", "PRIEST", [15271], {**OWN_AURA, "level": 10}),
+    ("fade", "PRIEST", ["Fade"], {"own": 1}),
+    ("innervate", "DRUID", ["Innervate"], {"level": 40}),
+    ("druidswiftness", "DRUID", [17116], {"own": 1}),
+    ("druidcasting", "DRUID", [16870], {**OWN_AURA, "level": 10}),
+    ("tigersfury", "DRUID", ["Tiger's Fury"], {"own": 1}),
+    ("dash", "DRUID", ["Dash"], {"own": 1}),
+    ("frenziedregen", "DRUID", ["Frenzied Regeneration"], {"own": 1}),
+    ("freedom", "PALADIN", ["Blessing of Freedom"]),
+    ("protection", "PALADIN", ["Blessing of Protection"]),
+    ("sacrifice", "PALADIN", ["Blessing of Sacrifice"]),
+    ("divineshield", "PALADIN", ["Divine Shield", "Divine Protection"],
+     {"own": 1, "label": "Escudo o protección divina"}),
+    ("divinefavor", "PALADIN", ["Divine Favor"], {"own": 1}),
+    ("holyshield", "PALADIN", ["Holy Shield"], {"own": 1}),
+    ("avengingwrath", "PALADIN", ["Avenging Wrath"], {"own": 1}),
+    ("shamanswiftness", "SHAMAN", [16188], {"own": 1}),
+    ("shamancasting", "SHAMAN", [16246], {**OWN_AURA, "level": 10}),
+    ("shamanflurry", "SHAMAN", [16257], {**OWN_AURA, "level": 10}),
+    ("quickshots", "HUNTER", ["Quick Shots"], {**OWN_AURA, "level": 10}),
+    ("deterrence", "HUNTER", ["Deterrence"], {"own": 1}),
+    ("feigndeath", "HUNTER", ["Feign Death"], {"own": 1}),
+    ("bladeflurry", "ROGUE", ["Blade Flurry"], {"own": 1}),
+    ("adrenalinerush", "ROGUE", ["Adrenaline Rush"], {"own": 1}),
+    ("sprint", "ROGUE", ["Sprint"], {"own": 1}),
+    ("stealth", "ROGUE", ["Stealth"], {"own": 1}),
+    ("vanish", "ROGUE", ["Vanish"], {**OWN_AURA, "level": 22}),
+    ("coldblood", "ROGUE", ["Cold Blood"], {"own": 1}),
+    ("recklessness", "WARRIOR", ["Recklessness"], {"own": 1}),
+    ("deathwish", "WARRIOR", ["Death Wish"], {"own": 1}),
+    ("retaliation", "WARRIOR", ["Retaliation"], {"own": 1}),
+    ("shieldblock", "WARRIOR", ["Shield Block"], {"own": 1}),
+    ("laststand", "WARRIOR", ["Last Stand"], {"own": 1}),
+    ("sweepingstrikes", "WARRIOR", ["Sweeping Strikes"], {"own": 1}),
+    ("bloodrage", "WARRIOR", ["Bloodrage"], {**OWN_AURA, "level": 10}),
+    ("warriorenrage", "WARRIOR", [12880], {**OWN_AURA, "level": 10}),
+    ("warriorflurry", "WARRIOR", [12966], {**OWN_AURA, "level": 10}),
+]
 
 
 def table(name, build, folder):
@@ -152,21 +216,23 @@ def main():
         "--",
         "-- key: name used in the saved options. class/level: who can cast it and from which level.",
         "-- icon: spell whose icon and name stand for the entry. ids: every rank and equivalent.",
+        "-- track: only for the player's own strip; elsewhere they count as everything else.",
         "",
         "local _, ns = ...",
         "",
         "ns.Data = {",
     ]
-    for category, entries in (("heals", HEALS), ("group", GROUP), ("own", OWN)):
+    for category, entries in (("heals", HEALS), ("group", GROUP), ("own", OWN), ("track", TRACK)):
         lines.append(f"  {category} = {{")
         for key, cls, names, *rest in entries:
             options = rest[0] if rest else {}
             ids, learned = [], []
             for name in names:
-                if not by_name[name]:
+                found = by_name[name] if isinstance(name, str) else [name] if name in has_aura else []
+                if not found:
                     sys.exit(f"{key}: no aura called {name!r} in build {build}")
-                ids += by_name[name]
-                learned += [i for i in by_name[name] if cls and CLASS_MASK[cls] in masks[i]]
+                ids += found
+                learned += [i for i in found if cls and CLASS_MASK[cls] in masks[i]]
             for i in ids:
                 if i in seen:
                     sys.exit(f"spell {i} is both in {seen[i]} and {key}")
@@ -177,10 +243,12 @@ def main():
             if cls:
                 fields.append(f'class = "{cls}"')
             fields.append(f"level = {minimum}")
-            fields.append(f"icon = {(learned or ids)[0]}")
+            fields.append(f"icon = {options.get("spell") or (learned or ids)[0]}")
             if options.get("label"):
                 fields.append(f'label = "{options["label"]}"')
-            fields += [f"{flag} = true" for flag in ("party", "aura", "blessing") if options.get(flag)]
+            fields += [f"{flag} = true" for flag in ("party", "aura", "blessing", "own") if options.get(flag)]
+            if options.get("spell"):
+                fields.append(f"spell = {options['spell']}")
             lines.append(f"    {{ {', '.join(fields)},")
             row = "      ids = {"
             for i in sorted(ids):
