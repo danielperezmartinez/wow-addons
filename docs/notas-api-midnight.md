@@ -95,6 +95,14 @@ existen también `WOW_PROJECT_MAINLINE = 1` y `WOW_PROJECT_CLASSIC = 2`). Palad�
   `BINDING_HEADER_…`/`BINDING_NAME_…`, y `GameTooltip:SetItemByID` con líneas añadidas en objetos de otro personaje.
 - **Pegar texto en una ventana propia** (RosterReport 0.9.0, 2026-12-28, el usuario dice que fue bien): un `EditBox`
   multilínea con `SetMaxLetters(0)` admite Ctrl+V de un texto de varias líneas y se lee con `GetText`.
+- **Contenedores de auras** (leído en el código del cliente `1.60.1.71619` el 2026-12-31; **sin probar aún en el
+  juego por nosotros**, lo usan addons publicados): `CreateFrame("AuraContainer", nil, padre,
+  "CustomAuraContainerTemplate")` es la vía oficial para enseñar auras en combate. El juego filtra, ordena y dibuja;
+  el addon solo configura (`AddAuraGroup`, `AddAuraSlot`, `candidateFilters.includeSpellIDs`/`excludeSpellIDs`).
+  Filtrar por hechizo los bufos del jugador y su grupo está permitido siempre, los lance quien los lance; los
+  perjuicios sobre aliados, no. Los ID son exactos: hay que listar todos los rangos. Los botones solo se tocan con
+  seguridad en `initializeFrame`; el tamaño del contenedor es secreto. El código del cliente de Forever está en la
+  rama `forever` de `Gethe/wow-ui-source`, y sus tablas en wago.tools (producto `wowf`).
 - `C_RestrictedActions` no existe; `C_Secrets.GetSpellAuraSecrecy/GetSpellCooldownSecrecy` sí (sin probar).
 
 ---

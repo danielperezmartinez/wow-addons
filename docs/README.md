@@ -306,7 +306,8 @@ toque `addons/`, y antes de proponer un addon nuevo se evalúa contra ellas.
   dependen unos de otros) y el resto de sus ficheros toma de ahí colores, fuentes
   y texturas. Referencias: `LootRollAnchor` y `AuctionTools`.
 - Las líneas añadidas a elementos del juego (p. ej. un tooltip) siguen el estilo
-  del juego.
+  del juego. También la caja de [[Tareas/Caja de bufos ordenada|BuffTools]], que
+  imita la de bufos (decisión del usuario, 2026-12-31); su ventana de opciones no.
 
 ## Propósito del proyecto
 
@@ -321,8 +322,9 @@ jugador.
 addons/<Addon>/      un addon por carpeta (.toc + .lua), se empaqueta tal cual
 external-addons.json addons de otros autores que ofrece el instalador y sus versiones
                      revisadas (lo valida scripts/check-external-addons.sh)
-scripts/             enlaces (link.*), copia de SavedVariables (pull-sv.*) y
-                     conversores de SavedVariables (rosterreport-json.lua)
+scripts/             enlaces (link.*), copia de SavedVariables (pull-sv.*),
+                     conversores de SavedVariables (rosterreport-json.lua) y
+                     generador de los hechizos de BuffTools (bufftools-data.py)
 .githooks/           hooks de gitleaks (ver Seguridad)
 tools/addon-updater/ instalador para el PC de juego (Rust + Slint, instalación NSIS);
                      el aspecto solo en ui/theme.slint y ui/assets/, pruebas con cargo test

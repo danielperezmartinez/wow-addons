@@ -1,0 +1,93 @@
+---
+Nombre: Caja de bufos ordenada
+Estado: En curso
+Resumen: Addon BuffTools. Una segunda caja de bufos con el aspecto de la del juego, ordenada por categorías (curas, bufos de grupo, propios y resto), con iconos apagados opcionales para los bufos que faltan. 0.1.0 escrita y probada en simulación; falta la prueba en el juego.
+Decisiones: 2026-12-31. La caja imita la del juego (solo iconos), no el aspecto de los addons propios. Los iconos apagados vienen desactivados y se eligen bufo a bufo; una segunda opción, marcada de serie, los limita a cuando son obtenibles. La caja original sigue visible en esta versión. Nombre BuffTools elegido por el usuario (antes, BuffOrder, nunca publicado). El usuario pide publicarla el 2026-12-31 para probarla.
+Bloqueada: []
+Fecha de creación: 2026-12-31T09:46:59+01:00
+Última modificación: 2026-12-31T09:46:59+01:00
+---
+
+# Caja de bufos ordenada
+
+## Objetivo
+
+Saber de un vistazo si se tiene un bufo o una cura en el tiempo, sin buscarlo:
+cada categoría en su línea y siempre en el mismo orden.
+
+## ¿Lo cubre el juego?
+
+No. Comprobado el 2026-12-31 en el código del cliente (`1.60.1.71619`, rama
+`forever` de `Gethe/wow-ui-source`): la caja nativa se mueve y se redimensiona en
+el Modo edición, y puede plegar bufos tras un icono (CVar `consolidateBuffs` y
+`collapseExpandBuffs`), pero no los ordena por categoría ni enseña los que faltan.
+El usuario no ha mirado aún el gestor de cooldowns para esto.
+
+Addons publicados: AuraGrid (tiempo o nombre, sin categorías) y EternityUI (una
+lista propia primero, sin huecos fijos). Runeglow y EternityUI confirman que la
+técnica funciona en Forever.
+
+## Diseño
+
+- El juego hace el trabajo: `CustomAuraContainerTemplate` filtra por ID de
+  hechizo, ordena y dibuja, también en combate ([[notas-api-midnight]]). El
+  addon no lee auras nunca.
+- Una línea fija por categoría. En cada una, primero los bufos con "mostrar
+  apagado" (celda fija) y después los demás, por nombre. "Resto" va por tiempo
+  restante y recoge todo lo que no está en la lista: no se pierde ningún bufo.
+- El icono apagado está siempre dibujado debajo; el real lo tapa. El addon no sabe
+  cuál se ve. Por eso el apagado **no reacciona al ratón**: que lo hiciera diría
+  que el bufo falta, y eso es deducir un secreto ([[normas]], apartado 3).
+- "Obtenible": el jugador conoce el hechizo, o hay alguien conectado de esa clase
+  con nivel suficiente. Los bufos que solo llegan al grupo (gritos, tótems, auras)
+  exigen que esté en el mismo subgrupo de la banda. No mira distancia ni talentos.
+- Las curas no tienen opción de icono apagado: pueden venir dos iguales de dos
+  sanadores y una celda fija solo enseña una.
+- "Bendición (una por paladín)": tantos iconos apagados como paladines haya. En
+  Forever solo hay tres bendiciones largas (poderío, sabiduría y reyes).
+- Con las auras secretas (combate) no se reconfigura nada: los cambios se aplican
+  al terminar.
+- `Data.lua` se genera con `scripts/bufftools-data.py <build>` desde las tablas
+  del juego (wago.tools). Repetirlo tras un parche.
+- Opciones por personaje; posición y tamaño, comunes a todos.
+
+## Criterios de finalización
+
+- El usuario comprueba en el juego los puntos de la guía de abajo.
+- CI en verde y lista de comprobación de [[normas]] repasada.
+
+## Guía de prueba en el juego
+
+1. Entrar con un personaje. Debe salir una segunda caja debajo de la del juego,
+   con los mismos bufos ordenados por líneas.
+2. `/bufos mover`: arrastrarla a su sitio; clic derecho para bloquearla.
+3. `/bufos`: marcar "Apagado si me falta" en un bufo propio (p. ej. la armadura
+   del brujo). Quitarse el bufo: debe quedar el icono apagado. Ponérselo: debe
+   taparlo el icono normal en el mismo sitio.
+4. Marcar Intelecto Arcano: sin mago en el grupo no debe salir nada; con un mago,
+   el icono apagado.
+5. **Mientras se pega a un enemigo**: recibir o ponerse un bufo o una cura en el
+   tiempo y ver que aparece en su línea y que el tiempo baja.
+6. En combate, clic derecho sobre un bufo de la caja nueva: ¿se quita?
+7. Repetir el 4 y el 5 dentro de una mazmorra.
+8. Si algo falla, `/bufos estado` y copiar lo que salga en el chat.
+
+## Pendiente para después
+
+- Ocultar la caja original, cuando la nueva esté probada.
+- Encantamientos temporales del arma (venenos, aceites): los sigue mostrando solo
+  la caja original.
+- Líneas de defensivos y consumibles.
+- Parpadeo del icono cuando el bufo está a punto de caducar.
+
+## Verificación
+
+- `luac5.1 -p addons/*/*.lua`: OK (2026-12-31).
+- Simulación local con una API falsa que copia las reglas de filtrado del cliente
+  (fuera del repo): sin configurar, los 622 hechizos de la lista salen una sola vez
+  y sin solaparse; iconos apagados con y sin mago, desconectado, de nivel bajo o de
+  otro subgrupo; cambios en combate aplazados; uno, dos y ningún paladín.
+- Lista de comprobación de [[normas]]: repasada (2026-12-31).
+- Pendiente: CI y prueba en el juego.
+
+## Resultado

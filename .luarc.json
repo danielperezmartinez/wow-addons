@@ -42,7 +42,16 @@
     "AuctionTools_OnAddonCompartmentEnter",
     "AuctionTools_OnAddonCompartmentLeave",
     "SLASH_AUCTIONTOOLS1",
-    "SLASH_AUCTIONTOOLS2"
+    "SLASH_AUCTIONTOOLS2",
+    "BuffToolsDB",
+    "BuffToolsCharDB",
+    "BuffToolsFrame",
+    "BuffToolsOptions",
+    "BuffTools_OnAddonCompartmentClick",
+    "BuffTools_OnAddonCompartmentEnter",
+    "BuffTools_OnAddonCompartmentLeave",
+    "SLASH_BUFFTOOLS1",
+    "SLASH_BUFFTOOLS2"
   ],
   "diagnostics.disable": ["lowercase-global"]
 }
