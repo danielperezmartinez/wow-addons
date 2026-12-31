@@ -2,7 +2,7 @@
 -- (CustomAuraContainerTemplate), which filter by spell, sort and draw by themselves, also in
 -- combat, when auras are secret to addons. This file only tells them what goes where.
 --
--- One line per category, growing to the left from the top right corner like the game's box:
+-- One line per category (a row, or a column when vertical), growing where the player chooses:
 --   heals   heals over time and shields from anybody
 --   group   buffs a class gives to others
 --   own     buffs only for oneself
@@ -17,19 +17,17 @@
 local _, ns = ...
 local Data, Roster = ns.Data, ns.Roster
 
-local ICON, TEXT_HEIGHT, GAP = 30, 10, 5   -- sizes of the game's own buff box
-local STEP_X = ICON + GAP
-local STEP_Y = ICON + TEXT_HEIGHT + GAP
+local ICON, GAP = 30, 5 -- sizes of the game's own buff box
 local LINES = { heals = 0, group = 1, own = 2, rest = 3 }
 local FADED_ALPHA = 0.4
 local ENDING_SECONDS = 60 -- the game turns the time white below this
 
-local Box = { STEP_X = STEP_X, STEP_Y = STEP_Y, lines = 4, lastError = nil, pending = false }
+local Box = { lines = 4, lastError = nil, pending = false }
 ns.Box = Box
 
 -- A plain frame of ours: the containers hang from it, nothing of the game hangs from it.
 local root = CreateFrame("Frame", "BuffToolsFrame", UIParent)
-root:SetSize(STEP_X * 8, STEP_Y * Box.lines)
+root:SetSize(1, 1)
 root:SetPoint("CENTER")
 root:SetMovable(true)
 root:SetClampedToScreen(true)
@@ -41,7 +39,42 @@ local containers = {} -- by line name, plus "blessings"
 local groups = {}     -- aura groups already added, by key
 local slots = {}      -- slots[line] = how many cells of the line have an aura slot
 local faded = {}      -- faded[line][cell] = texture
-local signature
+local buttons = {}    -- every icon the containers have created
+local signature, geometryDone
+
+------------------------------------------------------------------------------------------
+-- Geometry: where the icons start and which way they go
+------------------------------------------------------------------------------------------
+
+-- The same three choices as the game's box in Edit Mode, and the same shapes: the time goes
+-- under the icon in rows and beside it in columns, on the side the box grows to.
+-- `right` and `up` are the directions the icons and the lines move away from the first one.
+function Box.Geometry(options)
+  local vertical, right, up = options.vertical == true, options.right == true, options.up == true
+  local width = vertical and 60 or ICON
+  local height = vertical and ICON or 40
+  return {
+    key = ("%s %s %s %d"):format(tostring(vertical), tostring(right), tostring(up), options.perRow),
+    vertical = vertical, right = right, up = up, perRow = options.perRow,
+    width = width, height = height,
+    stepX = width + GAP, stepY = height + GAP,
+    corner = (up and "BOTTOM" or "TOP") .. (right and "LEFT" or "RIGHT"), -- of the first icon
+  }
+end
+
+-- In use now. It only changes together with the containers, so it never runs ahead of them.
+local geometry
+
+function Box.Offset(g, line, cell)
+  local column, row = cell, line
+  if g.vertical then column, row = line, cell end
+  return column * g.stepX * (g.right and 1 or -1), row * g.stepY * (g.up and 1 or -1)
+end
+
+local function placeCell(region, line, cell)
+  region:ClearAllPoints()
+  region:SetPoint(geometry.corner, root, geometry.corner, Box.Offset(geometry, LINES[line], cell))
+end
 
 ------------------------------------------------------------------------------------------
 -- Icons
@@ -62,27 +95,40 @@ local function getDurationOptions()
   return durationOptions
 end
 
+-- Size of the button and side of the time, as the game does.
+local function shapeButton(button, icon, duration)
+  local g = geometry
+  local side, opposite
+  if g.vertical then
+    side, opposite = g.right and "LEFT" or "RIGHT", g.right and "RIGHT" or "LEFT"
+  else
+    side, opposite = g.up and "BOTTOM" or "TOP", g.up and "TOP" or "BOTTOM"
+  end
+  button:SetSize(g.width, g.height)
+  icon:ClearAllPoints()
+  icon:SetPoint(side, button, side)
+  duration:ClearAllPoints()
+  duration:SetPoint(side, icon, opposite)
+end
+
 -- Runs once per button, when the container creates it: the only moment an addon may touch it
--- for sure. Same parts, sizes and fonts as the game's AuraButtonArtTemplate.
+-- for sure (later, only while auras are not secret). Same parts, sizes and fonts as the game's AuraButtonArtTemplate.
 local function initializeButton(button)
-  button:SetSize(ICON, ICON + TEXT_HEIGHT)
   local icon = button:CreateTexture(nil, "BACKGROUND")
   icon:SetSize(ICON, ICON)
-  icon:SetPoint("TOP")
   button:SetIcon(icon)
   local count = button:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
   count:SetPoint("BOTTOMRIGHT", icon, "BOTTOMRIGHT", -2, 2)
   button:SetApplicationCount(count)
   local duration = button:CreateFontString(nil, "BACKGROUND", "GameFontNormalSmall")
-  duration:SetPoint("TOP", icon, "BOTTOM")
   if not pcall(button.SetDurationText, button, duration, getDurationOptions()) then
     button:SetDurationText(duration, {}) -- without the change of colour
   end
   button:SetCancelAuraButtons("RightButtonUp")
-end
-
-local function placeCell(region, line, cell)
-  region:SetPoint("TOPRIGHT", root, "TOPRIGHT", -cell * STEP_X, -LINES[line] * STEP_Y)
+  shapeButton(button, icon, duration)
+  local record = { button = button, icon = icon, duration = duration }
+  buttons[#buttons + 1] = record
+  return record
 end
 
 ------------------------------------------------------------------------------------------
@@ -99,14 +145,30 @@ local function idMap(...)
   return map
 end
 
+local function groupLayout()
+  return { elementSpacing = GAP, lineSpacing = GAP, groupSpacing = GAP,
+    elementWidth = geometry.width, elementHeight = geometry.height }
+end
+
+local function shapeContainer(name)
+  local g, container = geometry, containers[name].frame
+  local axis, direction = AnchorUtil.FlowLayoutAxis, AnchorUtil.FlowDirection
+  placeCell(container, containers[name].line, 0)
+  container:SetFlowLayoutAxis(g.vertical and axis.Vertical or axis.Horizontal)
+  container:SetFlowLayoutAnchorPoint(g.corner)
+  container:SetFlowLayoutGrowthDirection(g.right and direction.Right or direction.Left,
+    g.up and direction.Up or direction.Down)
+  if name == "rest" then
+    container:SetFlowLayoutMaximumLineSize(g.perRow * (g.vertical and g.stepY or g.stepX))
+  end
+end
+
 local function getContainer(name, line)
-  if containers[name] then return containers[name] end
+  if containers[name] then return containers[name].frame end
   local container = CreateFrame("AuraContainer", nil, root, "CustomAuraContainerTemplate")
   container:SetUnit("player")
-  container:SetPoint("TOPRIGHT", root, "TOPRIGHT", 0, -LINES[line] * STEP_Y)
-  container:SetFlowLayoutAnchorPoint("TOPRIGHT")
-  container:SetFlowLayoutGrowthDirection(AnchorUtil.FlowDirection.Left, AnchorUtil.FlowDirection.Down)
-  containers[name] = container
+  containers[name] = { frame = container, line = line }
+  shapeContainer(name)
   return container
 end
 
@@ -119,14 +181,21 @@ local function setGroup(container, key, filter, candidates, sortMethod)
     candidateFilters = candidates,
     sortMethod = sortMethod,
     initializeFrame = initializeButton,
-    layout = { elementSpacing = GAP, lineSpacing = GAP, groupSpacing = GAP },
+    layout = groupLayout(),
   })
-  groups[key] = true
+  groups[key] = container
 end
 
 -- Leaves the first cells of the line free for the fixed buffs.
 local function skipCells(container, cells)
-  container:SetFlowLayoutPadding(0, cells * STEP_X, 0, 0)
+  local g = geometry
+  if g.vertical then
+    local space = cells * g.stepY
+    container:SetFlowLayoutPadding(0, 0, g.up and 0 or space, g.up and space or 0)
+  else
+    local space = cells * g.stepX
+    container:SetFlowLayoutPadding(g.right and space or 0, g.right and 0 or space, 0, 0)
+  end
 end
 
 local function setFaded(line, cell, entry)
@@ -149,14 +218,15 @@ local function setFaded(line, cell, entry)
 end
 
 local function setSlot(line, cell, entry, filter)
-  local container, key = containers[line], line .. cell
+  local container, key = containers[line].frame, line .. cell
   slots[line] = slots[line] or 0
   if cell >= slots[line] then
     if not entry then return end
     container:AddAuraSlot(key, filter, {
       candidateFilters = { includeSpellIDs = idMap({ entry }) },
       initializeFrame = function(button)
-        initializeButton(button)
+        local record = initializeButton(button)
+        record.line, record.cell = line, cell
         placeCell(button, line, cell)
       end,
     })
@@ -165,6 +235,24 @@ local function setSlot(line, cell, entry, filter)
     container:SetAuraSlotCandidateFilters(key, { includeSpellIDs = idMap({ entry }) })
   end
   container:SetAuraSlotEnabled(key, entry ~= nil)
+end
+
+-- Moves everything that already exists to the geometry in use.
+local function applyGeometry()
+  local g = geometry
+  local across, along = g.vertical and Box.lines or g.perRow, g.vertical and g.perRow or Box.lines
+  root:SetSize(across * g.stepX, along * g.stepY)
+  for name in pairs(containers) do shapeContainer(name) end
+  for key, container in pairs(groups) do container:SetAuraGroupLayout(key, groupLayout()) end
+  for _, record in ipairs(buttons) do
+    shapeButton(record.button, record.icon, record.duration)
+    if record.line then placeCell(record.button, record.line, record.cell) end
+  end
+  for line, textures in pairs(faded) do
+    for cell, texture in pairs(textures) do
+      if type(cell) == "number" then placeCell(texture, line, cell) end
+    end
+  end
 end
 
 ------------------------------------------------------------------------------------------
@@ -201,8 +289,8 @@ local function plan(line)
   return result
 end
 
-local function describe(plans)
-  local parts = {}
+local function describe(plans, g)
+  local parts = { g.key }
   for _, line in ipairs({ "group", "own" }) do
     parts[#parts + 1] = line
     for _, entry in ipairs(plans[line].fixed) do parts[#parts + 1] = entry.key end
@@ -260,17 +348,25 @@ function Box.Apply()
   end
   Roster.Update()
   local plans = { heals = plan("heals"), group = plan("group"), own = plan("own") }
-  local wanted = describe(plans)
+  local g = Box.Geometry(ns.db)
+  local wanted = describe(plans, g)
   if wanted == signature then
     Box.pending = false
     return
   end
-  local ok, err = pcall(applyAll, plans)
+  geometry = g
+  local ok, err = pcall(function()
+    if geometryDone ~= g.key then
+      geometryDone = nil
+      applyGeometry()
+    end
+    applyAll(plans)
+    geometryDone = g.key
+  end)
   -- After an error the signature stays empty, so the next event tries again.
   signature = ok and wanted or nil
   Box.pending = not ok
   Box.lastError = not ok and tostring(err) or nil
-  if ok then Box.ApplyLook() end
 end
 
 local scheduled = false
@@ -281,13 +377,6 @@ function Box.Schedule()
     scheduled = false
     Box.Apply()
   end)
-end
-
-function Box.ApplyLook()
-  root:SetScale(ns.db.scale)
-  local width = ns.db.perRow * STEP_X
-  root:SetWidth(width)
-  if containers.rest then containers.rest:SetFlowLayoutMaximumLineSize(width) end
 end
 
 function Box.Status()

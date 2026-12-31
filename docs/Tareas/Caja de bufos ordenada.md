@@ -1,11 +1,11 @@
 ---
 Nombre: Caja de bufos ordenada
 Estado: En curso
-Resumen: Addon BuffTools. Una segunda caja de bufos con el aspecto de la del juego, ordenada por categorías (curas, bufos de grupo, propios y resto), con iconos apagados opcionales para los bufos que faltan. 0.1.0 escrita y probada en simulación; falta la prueba en el juego.
-Decisiones: 2026-12-31. La caja imita la del juego (solo iconos), no el aspecto de los addons propios. Los iconos apagados vienen desactivados y se eligen bufo a bufo; una segunda opción, marcada de serie, los limita a cuando son obtenibles. La caja original sigue visible en esta versión. Nombre BuffTools elegido por el usuario (antes, BuffOrder, nunca publicado). El usuario pide publicarla el 2026-12-31 para probarla.
+Resumen: Addon BuffTools. Una segunda caja de bufos con el aspecto de la del juego, ordenada por categorías (curas, bufos de grupo, propios y resto), con iconos apagados opcionales para los bufos que faltan. 0.1.0 publicada; 0.2.0 añade la ventana de configuración y la dirección. Falta la prueba en el juego.
+Decisiones: 2026-12-31. La caja imita la del juego (solo iconos), no el aspecto de los addons propios. Los iconos apagados vienen desactivados y se eligen bufo a bufo; una segunda opción, marcada de serie, los limita a cuando son obtenibles. La caja original sigue visible en esta versión. Nombre BuffTools elegido por el usuario (antes, BuffOrder, nunca publicado). El usuario pide publicarla el 2026-12-31 para probarla. 0.2.0, a petición del usuario: ventana de configuración con el aspecto propio, por páginas, donde irá todo lo configurable, y dirección de la caja como en el Modo edición.
 Bloqueada: []
 Fecha de creación: 2026-12-31T09:46:59+01:00
-Última modificación: 2026-12-31T09:46:59+01:00
+Última modificación: 2026-12-31T10:05:59+01:00
 ---
 
 # Caja de bufos ordenada
@@ -49,7 +49,14 @@ técnica funciona en Forever.
   al terminar.
 - `Data.lua` se genera con `scripts/bufftools-data.py <build>` desde las tablas
   del juego (wago.tools). Repetirlo tras un parche.
-- Opciones por personaje; posición y tamaño, comunes a todos.
+- Bufos elegidos, por personaje; posición, tamaño y dirección, comunes a todos.
+- Configuración (0.2.0): `/bufos` abre una ventana con páginas a la izquierda
+  (`PAGES` en `Options.lua`). Todo ajuste nuevo va ahí; el menú del minimapa solo
+  lleva a ella, a mover la caja y al estado.
+- Dirección (0.2.0): los tres ajustes del Modo edición (orientación, dirección del
+  icono y "envoltura") con nombres más claros y un dibujo de cómo se llena. En
+  vertical, el tiempo va al lado del icono, como en la caja del juego. En combate
+  el cambio espera al final.
 
 ## Criterios de finalización
 
@@ -70,7 +77,11 @@ técnica funciona en Forever.
    tiempo y ver que aparece en su línea y que el tiempo baja.
 6. En combate, clic derecho sobre un bufo de la caja nueva: ¿se quita?
 7. Repetir el 4 y el 5 dentro de una mazmorra.
-8. Si algo falla, `/bufos estado` y copiar lo que salga en el chat.
+8. En `/bufos`, página "Caja": probar fila y columna, izquierda y derecha, abajo y
+   arriba. La caja debe llenarse como en el dibujo, y los iconos apagados deben
+   seguir justo debajo de los reales.
+9. Cambiar la dirección en combate: debe avisar en el chat y aplicarse al acabar.
+10. Si algo falla, `/bufos estado` y copiar lo que salga en el chat.
 
 ## Pendiente para después
 
@@ -87,7 +98,11 @@ técnica funciona en Forever.
   (fuera del repo): sin configurar, los 622 hechizos de la lista salen una sola vez
   y sin solaparse; iconos apagados con y sin mago, desconectado, de nivel bajo o de
   otro subgrupo; cambios en combate aplazados; uno, dos y ningún paladín.
+- 0.1.0: CI del commit `25b167e` en verde; `latest` apunta a él y `versions.json`
+  da BuffTools 0.1.0 (2026-12-31).
+- 0.2.0: `luac5.1` OK y la misma simulación en las ocho combinaciones de dirección,
+  también al cambiarla con iconos puestos y en combate (2026-12-31).
 - Lista de comprobación de [[normas]]: repasada (2026-12-31).
-- Pendiente: CI y prueba en el juego.
+- Pendiente: CI de la 0.2.0 y prueba en el juego.
 
 ## Resultado
