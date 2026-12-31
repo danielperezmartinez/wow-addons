@@ -1,0 +1,5 @@
+<Bindings>
+  <Binding name="AUCTIONTOOLS_TOGGLE" header="AUCTIONTOOLS" category="ADDONS">
+    AuctionTools_ToggleWindow()
+  </Binding>
+</Bindings>

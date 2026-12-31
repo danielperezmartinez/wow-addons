@@ -10,12 +10,6 @@ local REFRESH = 20 -- seconds between updates of the "x min ago" text
 
 local panel, bar, button, ticker
 
-local function thousands(n)
-  local text = tostring(n)
-  if n < 10000 then return text end -- Spanish style: no separator with four digits
-  return (text:reverse():gsub("(%d%d%d)", "%1."):reverse():gsub("^%.", ""))
-end
-
 local function create()
   local window = AuctionHouseFrame
   panel = T.Panel(window or UIParent)
@@ -52,13 +46,13 @@ function ns.RefreshStatusBar()
     -- The game does not tell how many items there are: the last complete read is the
     -- estimate, and the bar is never full before the end.
     local value = s.lastCount and math.min(s.count / s.lastCount, 0.97) or 0
-    show(("Leyendo precios… %s objetos"):format(thousands(s.count)), value, "progress")
+    show(("Leyendo precios… %s objetos"):format(ns.Thousands(s.count)), value, "progress")
   elseif s.problem then
     show("Lectura incompleta: " .. s.problem, 1, "warn", "Leer de nuevo")
   elseif s.lastScan == 0 then
     show("Precios sin leer", 0, "warn", "Leer precios")
   elseif s.fresh then
-    local count = s.lastCount and (thousands(s.lastCount) .. " objetos, ") or ""
+    local count = s.lastCount and (ns.Thousands(s.lastCount) .. " objetos, ") or ""
     show(("Precios al día (%s%s)"):format(count, ns.AgeText(s.lastScan)), 1, "good")
   else
     show(("Precios leídos %s"):format(ns.AgeText(s.lastScan)), 1, "warn", "Leer de nuevo")

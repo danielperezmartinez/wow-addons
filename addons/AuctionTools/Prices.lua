@@ -13,6 +13,10 @@
 --     price = { [key] = copper },     -- key: itemID, or "itemID:suffix" for items with a
 --     seen  = { [key] = <time()> },   --   random suffix ("of the Bear"); the plain itemID
 --   } },                              --   then holds the cheapest of its variants
+--   locale = "esES",                  -- language of the names; they are dropped if it changes
+--   names = { [itemID] = <name> },    -- of the items with a price (Names.lua)
+--   quality = { [itemID] = <0-8> },
+--   window = { side = "Neutral" or nil, pos = { point, relPoint, x, y } }, -- Window.lua
 -- }
 
 local _, ns = ...
@@ -20,10 +24,29 @@ local _, ns = ...
 local FORMAT = 1
 local MAX_AGE = 30 * 24 * 60 * 60 -- prices not seen for this long are dropped
 
+-- Forgets the names of items that no longer have a price in any market.
+local function pruneNames(db)
+  local used = {}
+  for _, market in pairs(db.markets) do
+    for key in pairs(market.price) do used[key] = true end
+  end
+  for itemID in pairs(db.names) do
+    if not used[itemID] then
+      db.names[itemID] = nil
+      db.quality[itemID] = nil
+    end
+  end
+end
+
 function ns.InitDB()
   local db = AuctionToolsDB
   if type(db) ~= "table" or db.format ~= FORMAT then db = { format = FORMAT, auto = true } end
   db.markets = db.markets or {}
+  db.window = db.window or {}
+  if db.locale ~= GetLocale() or not db.names or not db.quality then
+    db.locale, db.names, db.quality = GetLocale(), {}, {}
+  end
+  pruneNames(db)
   AuctionToolsDB = db
   ns.db = db
 end
@@ -71,10 +94,18 @@ function ns.StoreResults(market, results, batch)
     -- Battle pets share one itemID for every species, so they have no single price.
     if itemKey and price and price > 0 and (itemKey.battlePetSpeciesID or 0) == 0 then
       store(itemKey.itemID, price)
+      ns.QueueName(itemKey.itemID)
       local suffix = itemKey.itemSuffix or 0
       if suffix ~= 0 then store(itemKey.itemID .. ":" .. suffix, price) end
     end
   end
+  ns.PricesChanged()
+end
+
+function ns.Thousands(n)
+  local text = tostring(n)
+  if n < 10000 then return text end -- Spanish style: no separator with four digits
+  return (text:reverse():gsub("(%d%d%d)", "%1."):reverse():gsub("^%.", ""))
 end
 
 function ns.AgeText(seen)
